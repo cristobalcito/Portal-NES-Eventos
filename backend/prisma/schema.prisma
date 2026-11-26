@@ -243,8 +243,10 @@ model ReservaVehiculo {
   conductor        Usuario        @relation(fields: [conductorRut], references: [rut], onDelete: Cascade)
   planEspecificoId Int
   planEspecifico   PlanEspecifico @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  fechaReserva     DateTime       @db.Date
   estado           String         @default("RESERVADO")
   creadoEn         DateTime       @default(now())
 
   @@unique([vehiculoPatente, planEspecificoId])
+  @@unique([vehiculoPatente, fechaReserva])
 }

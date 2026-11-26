@@ -83,6 +83,15 @@ const VehiculoPagina = () => {
     cargarDatos();
   }, []);
 
+  const formatearFecha = (fechaIso) => {
+    if (!fechaIso) return '';
+    return new Date(fechaIso).toLocaleDateString('es-CL', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
+
   // --- Modal Crear / Editar Vehículo ---
   const abrirModalCrear = () => {
     setModoEdicion(false);
@@ -213,12 +222,20 @@ const VehiculoPagina = () => {
         const limiteGratis = res.datos.maxVehiculosSinCosto || 4;
         const costoBaseExtra = res.datos.costoVehiculoAdicional || 50000;
 
+        const reservasActivas = vehiculo.reservas || [];
+        const primerEventoLibre = listaEventos.find(
+          (ev) =>
+            !reservasActivas.some(
+              (r) => formatearFecha(r.planEspecifico?.fecha) === formatearFecha(ev.fecha)
+            )
+        );
+
         setMaxSinCosto(limiteGratis);
         setConductores(listaConductores);
         setEventos(listaEventos);
         setFormReserva({
           conductorRut: listaConductores[0]?.rut || '',
-          planEspecificoId: listaEventos[0]?.idPE ? String(listaEventos[0].idPE) : '',
+          planEspecificoId: primerEventoLibre ? String(primerEventoLibre.idPE) : '',
           costoAdicional: costoBaseExtra
         });
       }
@@ -246,7 +263,7 @@ const VehiculoPagina = () => {
 
   const handleConfirmarReserva = async (e) => {
     e.preventDefault();
-    if (!vehiculoAReservar) return;
+    if (!vehiculoAReservar || !formReserva.planEspecificoId) return;
 
     setEnviandoReserva(true);
     setMensaje({ tipo: '', texto: '' });
@@ -297,15 +314,6 @@ const VehiculoPagina = () => {
         texto: error.response?.data?.mensaje || 'Error al liberar la reserva.'
       });
     }
-  };
-
-  const formatearFecha = (fechaIso) => {
-    if (!fechaIso) return '';
-    return new Date(fechaIso).toLocaleDateString('es-CL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
   };
 
   const btnPillBase = {
@@ -664,11 +672,26 @@ const VehiculoPagina = () => {
                     {eventos.length === 0 ? (
                       <option value="">No hay eventos disponibles</option>
                     ) : (
-                      eventos.map((ev) => (
-                        <option key={ev.idPE} value={ev.idPE}>
-                          #{ev.idPE} - {ev.descripcion} ({formatearFecha(ev.fecha)}) [{ev.vehiculosReservados}/{maxSinCosto} vehículos sin costo]
-                        </option>
-                      ))
+                      <>
+                        {!formReserva.planEspecificoId && (
+                          <option value="">-- Selecciona un evento disponible --</option>
+                        )}
+                        {eventos.map((ev) => {
+                          const diaEv = formatearFecha(ev.fecha);
+                          const ocupadoEseDia = (vehiculoAReservar.reservas || []).some(
+                            (r) => formatearFecha(r.planEspecifico?.fecha) === diaEv
+                          );
+
+                          return (
+                            <option key={ev.idPE} value={ev.idPE} disabled={ocupadoEseDia}>
+                              #{ev.idPE} - {ev.descripcion} ({diaEv}){' '}
+                              {ocupadoEseDia
+                                ? '— [No disponible: vehículo ya reservado este día]'
+                                : `[${ev.vehiculosReservados}/${maxSinCosto} vehículos sin costo]`}
+                            </option>
+                          );
+                        })}
+                      </>
                     )}
                   </select>
                 </div>
@@ -727,7 +750,12 @@ const VehiculoPagina = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={enviandoReserva || conductores.length === 0 || eventos.length === 0}
+                    disabled={
+                      enviandoReserva ||
+                      conductores.length === 0 ||
+                      eventos.length === 0 ||
+                      !formReserva.planEspecificoId
+                    }
                     style={{
                       border: 'none',
                       borderRadius: '9999px',
@@ -737,7 +765,7 @@ const VehiculoPagina = () => {
                       fontWeight: '700',
                       fontSize: '0.95rem',
                       cursor: 'pointer',
-                      opacity: enviandoReserva ? 0.7 : 1
+                      opacity: enviandoReserva || !formReserva.planEspecificoId ? 0.6 : 1
                     }}
                   >
                     {enviandoReserva ? 'Reservando...' : 'Verificar y Reservar'}

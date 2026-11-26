@@ -149,6 +149,7 @@ var obtenerOpcionesReserva = async (req, res) => {
 };
 
 // Reservar vehículo, actualizar PersonalEventual a Chofer y sumar costo si supera 4 vehículos
+// Reservar vehículo: permite múltiples reservas en fechas distintas, pero bloquea el mismo día
 var reservarVehiculo = async (req, res) => {
   try {
     var patenteValida = normalizarPatente(req.params.patente);
@@ -186,6 +187,7 @@ var reservarVehiculo = async (req, res) => {
         mensaje: 'Vehículo no encontrado.'
       });
     }
+
     if (vehiculo.enMantencion) {
       return res.status(400).json({
         exito: false,
@@ -201,14 +203,7 @@ var reservarVehiculo = async (req, res) => {
       }
     });
 
-    if (!conductor) {
-      return res.status(404).json({
-        exito: false,
-        mensaje: 'El conductor seleccionado no existe en la base de datos.'
-      });
-    }
-
-    if (!conductor.personalEventual) {
+    if (!conductor || !conductor.personalEventual) {
       return res.status(400).json({
         exito: false,
         mensaje: 'El conductor seleccionado debe pertenecer al Personal Eventual.'
@@ -244,7 +239,9 @@ var reservarVehiculo = async (req, res) => {
       });
     }
 
-    // Verificar si este vehículo ya está reservado para el mismo evento
+    var diaEventoNuevo = obtenerDiaLocalChile(evento.fecha);
+
+    // Verificar si ya está reservado para el mismo evento
     var yaReservadoMismoEvento = vehiculo.reservas.some(
       (r) => r.planEspecificoId === idEventoNum
     );
@@ -255,22 +252,38 @@ var reservarVehiculo = async (req, res) => {
       });
     }
 
-    // Verificar conflicto de fecha en otro evento el mismo día
-    var fechaNuevoEvento = new Date(evento.fecha).toISOString().split('T')[0];
-    var conflictoFecha = vehiculo.reservas.find((r) => {
-      var fechaExistente = new Date(r.planEspecifico.fecha).toISOString().split('T')[0];
-      return fechaExistente === fechaNuevoEvento;
-    });
+    // Verificar que el vehículo NO tenga otra reserva el mismo día calendario
+    var conflictoMismoDia = vehiculo.reservas.find(
+      (r) => obtenerDiaLocalChile(r.planEspecifico.fecha) === diaEventoNuevo
+    );
 
-    if (conflictoFecha) {
+    if (conflictoMismoDia) {
       return res.status(400).json({
         exito: false,
-        mensaje: `El vehículo ${patenteValida} ya está ocupado el ${fechaNuevoEvento} en el evento #${conflictoFecha.planEspecifico.idPE} ("${conflictoFecha.planEspecifico.descripcion}").`
+        mensaje: `No se puede reservar: el vehículo ${patenteValida} ya tiene una reserva para el día ${diaEventoNuevo} (Evento #${conflictoMismoDia.planEspecifico.idPE}: "${conflictoMismoDia.planEspecifico.descripcion}").`
       });
     }
 
     var resultado = await prisma.$transaction(async (tx) => {
       // 1. Contar cuántos vehículos tiene actualmente este evento
+      // Re-verificar dentro de la transacción contra peticiones simultáneas
+      var reservasActivasTx = await tx.reservaVehiculo.findMany({
+        where: { vehiculoPatente: patenteValida, estado: 'RESERVADO' },
+        include: { planEspecifico: true }
+      });
+
+      var choqueTx = reservasActivasTx.find(
+        (r) => obtenerDiaLocalChile(r.planEspecifico.fecha) === diaEventoNuevo
+      );
+
+      if (choqueTx) {
+        var err = new Error(
+          `No se puede reservar: el vehículo ${patenteValida} ya está ocupado el ${diaEventoNuevo}.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
       var cantidadPreviaEnEvento = await tx.reservaVehiculo.count({
         where: {
           planEspecificoId: idEventoNum,
@@ -321,6 +334,7 @@ var reservarVehiculo = async (req, res) => {
           vehiculoPatente: patenteValida,
           conductorRut: conductor.rut,
           planEspecificoId: idEventoNum,
+          fechaReserva: new Date(`${diaEventoNuevo}T00:00:00.000Z`),
           estado: 'RESERVADO'
         },
         include: {
@@ -338,8 +352,8 @@ var reservarVehiculo = async (req, res) => {
 
     var mensajeExito =
       resultado.recargoAplicado > 0
-        ? `Vehículo ${patenteValida} reservado para el evento #${idEventoNum} (${resultado.totalVehiculosEvento}° vehículo). Se sumó $${resultado.recargoAplicado.toLocaleString('es-CL')} al costo total del evento.`
-        : `Vehículo ${patenteValida} reservado para el evento #${idEventoNum} (${resultado.totalVehiculosEvento}/${MAX_VEHICULOS_SIN_COSTO} vehículos sin costo adicional).`;
+        ? `Vehículo ${patenteValida} reservado para el ${diaEventoNuevo} (Evento #${idEventoNum}). Se sumó $${resultado.recargoAplicado.toLocaleString('es-CL')} al costo total del evento.`
+        : `Vehículo ${patenteValida} reservado para el ${diaEventoNuevo} (Evento #${idEventoNum}).`;
 
     return res.status(201).json({
       exito: true,
@@ -347,6 +361,15 @@ var reservarVehiculo = async (req, res) => {
       datos: resultado.reserva
     });
   } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ exito: false, mensaje: error.message });
+    }
+    if (error.code === 'P2002') {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'Este vehículo ya tiene una reserva registrada para ese mismo día.'
+      });
+    }
     console.error('Error al reservar vehículo:', error);
     return res.status(500).json({
       exito: false,
@@ -695,6 +718,15 @@ var cambiarEstadoMantencion = async (req, res) => {
       mensaje: 'Error interno al actualizar el estado de mantención.'
     });
   }
+};
+
+var obtenerDiaLocalChile = (fecha) => {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date(fecha)); // Devuelve "YYYY-MM-DD" en hora local de Chile
 };
 
 module.exports = {
