@@ -247,3 +247,133 @@ out/
 .svelte-kit
 backend/reporte-pruebas.txt
 backend/ANEXO_PRUEBAS_API.tex
+tools/generar-pruebas-api.js
+postman/collections/NES Eventos API - Batería de Pruebas/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-login - Cliente Válido (200 + guarda tokenClient.request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-login - Contraseña incorrecta (401).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-login - Gerente Válido (200 + guarda token).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-login - Usuario inexistente (401).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-registro - Campos incompletos (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-registro - RUT-Correo duplicado (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/POST -api-auth-registro - Válido (201).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/01. Autenticación y Registro/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/GET -api-planes-especificos - Sin token (401).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/GET -api-planes-especificos - Token Gerente Válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/GET -api-planes-especificos - Token inválido (403).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/GET -api-planes-especificos-recursos - Cliente rechazado (403).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/GET -api-planes-especificos-recursos - Gerente Válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/PUT -api-planes-especificos-999-reprogramar-fecha - Inexistente.request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/PUT -api-planes-especificos-id-ajustar-asistentes - Límite 0 (4.request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/PUT -api-planes-especificos-id-reprogramar-fecha - Fecha vacía.request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/02. Planes Específicos y JWT-RBAC/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/DELETE -api-eventos-abc - ID inválido (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/GET -api-eventos - Lista (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/PATCH -api-eventos-id-asistencia - Exceso 101 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/PATCH -api-eventos-id-asistencia - Negativo -1 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/POST -api-eventos - Body vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/POST -api-eventos - Válido (201 + guarda eventoId).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/POST -api-eventos-importar - Exceso 201 eventos (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/POST -api-eventos-importar - Lista vacía 0 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/03. Eventos/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/DELETE -api-catalogo-plan-base-999 - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/GET -api-catalogo-planes-base - Lista (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/POST -api-catalogo-plan-base - Costo negativo -1 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/POST -api-catalogo-plan-base - Descripción vacía (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/POST -api-catalogo-plan-base - Frontera costo 0 Válido (201).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/PUT -api-catalogo-plan-base-999 - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/04. Catálogo Planes Base/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/GET -api-estado-equipos - Con token válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/GET -api-estado-equipos - Sin token (401).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/GET -api-inventario - Lista (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/POST -api-inventario - Valores negativos (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/POST -api-inventario-reservar - Artículo 999 inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/POST -api-inventario-reservar - Cantidad 0 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/POST -api-inventario-reservar - Reserva válida cantidad 1 (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/05. Inventario y Estado Equipos/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/DELETE -api-equipos-arrendados-999 - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/GET -api-equipos-arrendados - Lista (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/GET -api-mantenciones - Lista (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/GET -api-mantenciones-999 - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/PATCH -api-equipos-arrendados-999-devolver - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/POST -api-equipos-arrendados - Body vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/POST -api-mantenciones - Body vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/POST -api-mantenciones - Costo negativo -1 (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/06. Mantenciones y Equipos Arrendados/.resources/definition.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/DELETE -api-usuarios-99999999-9 - Inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-alertas - Gerente Válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-personal-externo - Cliente rechazado (403).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-personal-externo - Gerente Válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-personal-externo - Sin token (401).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-usuarios - Cliente rechazado (403).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/GET -api-usuarios - Gerente Válido (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/PATCH -api-alertas-abc-leida - ID inválido (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-personal - Datos incompletos sin RUT (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-personal - Válido (201).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-personal-asignar - Evento 999 inexistente (404).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-personal-asignar - Vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-reglas-eventos-validar-fecha - Vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-reglas-eventos-validar-fecha - Válido 30 días (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-reglas-eventos-validar-invitados - Vacío (400).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/POST -api-reglas-eventos-validar-invitados - Válido 120 (200).request.yaml
+postman/collections/NES Eventos API - Batería de Pruebas/07. Personal, Alertas, Usuarios y Reglas/.resources/definition.yaml
+postman/collections/New Collection/{{baseUrl}}-api-auth-login.request.yaml
+postman/collections/New Collection/.resources/definition.yaml
+postman/collections/Portal NES Eventos - API Backend/.resources/definition.yaml
+postman/collections/Portal NES Eventos - API Backend/Alertas/Listar alertas sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Alertas/Marcar leida sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Auth/Login con credenciales invalidas.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Auth/Registro con body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Catalogo/Crear plan base body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Catalogo/Eliminar plan base inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Catalogo/Listar planes base.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Catalogo/Modificar plan base inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Clientes/Actualizar cliente inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Clientes/Cliente por RUT inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Clientes/Crear cliente body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Clientes/Listar clientes.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Equipos arrendados/Devolver inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Equipos arrendados/Eliminar inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Equipos arrendados/Garantia inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Equipos arrendados/Listar equipos arrendados.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Equipos arrendados/Registrar body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Estado equipos/Estado equipos sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Actualizar evento sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Asistencia sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Crear evento sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Eliminar evento sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Eventos gestion sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Importar eventos sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Eventos/Listar eventos (publico).request.yaml
+postman/collections/Portal NES Eventos - API Backend/Inventario/Crear producto body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Inventario/Listar inventario.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Inventario/Reservar stock body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Mantenciones/Actualizar inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Mantenciones/Finalizar sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Mantenciones/Listar mantenciones.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Mantenciones/Mantencion inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Mantenciones/Registrar body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/No montadas/Pagos- pagar evento (no montada en index.js).request.yaml
+postman/collections/Portal NES Eventos - API Backend/No montadas/Pagos- pagar sueldos (no montada en index.js).request.yaml
+postman/collections/Portal NES Eventos - API Backend/No montadas/Reglas- validar-fecha (no montada en index.js).request.yaml
+postman/collections/Portal NES Eventos - API Backend/No montadas/Reglas- validar-invitados (no montada en index.js).request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal/Asignar personal body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal/Crear personal body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal/Listar personal.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal externo/Curriculum sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal externo/Listar sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Personal externo/Registrar sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Ajustar asistentes inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Crear body vacio.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Eliminar inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Listar sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Modificar inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Recursos sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Planes especificos/Reprogramar fecha inexistente.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Usuarios/Crear usuario sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Usuarios/Eliminar usuario sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Usuarios/Listar usuarios sin token.request.yaml
+postman/collections/Portal NES Eventos - API Backend/Usuarios/Modificar usuario sin token.request.yaml
+postman/environments/Local.environment.yaml
+postman/globals/workspace.globals.yaml
+.postman/resources.yaml
+REPORTE_PRUEBAS_API.md
