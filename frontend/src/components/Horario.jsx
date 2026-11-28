@@ -174,7 +174,7 @@ export default function HorarioCompartido({ onSeleccionarEvento }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '350px', overflowY: 'auto', margin: '1rem 0' }}>
               {diaSeleccionado.eventos.map((ev, index) => {
                 const max = ev.numPersonas || ev.capacidadMaxima || ev.aforoMaximo;
-                const asis = ev.asistentes || ev.asistentesEstimados || 0;
+                const asis = ev.asistentesConfirmados ?? ev.personasConfirmadas ?? ev.asistentes ?? ev.asistentesEstimados ?? 0;
                 const pct = calcularPorcentajeAforo(asis, max);
 
                 return (

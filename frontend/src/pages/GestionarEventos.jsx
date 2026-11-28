@@ -22,9 +22,13 @@ export default function GestionarEventos() {
   const [errorAsistencia, setErrorAsistencia] = useState('');
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+  const obtenerHeadersAutorizados = () => ({
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+  });
 
   const cargarEventos = () => {
-    fetch(`${API_URL}/api/eventos`)
+    fetch(`${API_URL}/api/eventos/gestion`, { headers: obtenerHeadersAutorizados() })
       .then((respuesta) => {
         if (!respuesta.ok) {
           throw new Error('Respuesta no válida del servidor');
@@ -58,7 +62,7 @@ export default function GestionarEventos() {
   const crearEvento = async (datosEvento) => {
     const respuesta = await fetch(`${API_URL}/api/eventos`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: obtenerHeadersAutorizados(),
       body: JSON.stringify(datosEvento)
     });
 
@@ -160,7 +164,7 @@ export default function GestionarEventos() {
       setErrorAsistencia('');
       const res = await fetch(`${API_URL}/api/eventos/${id}/asistencia`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: obtenerHeadersAutorizados(),
         body: JSON.stringify({ asistentesConfirmados: Number(confirmadosInput) })
       });
 
@@ -186,7 +190,10 @@ export default function GestionarEventos() {
     try {
       setEliminando(true);
       setErrorEliminar('');
-      const respuesta = await fetch(`${API_URL}/api/eventos/${id}`, { method: 'DELETE' });
+      const respuesta = await fetch(`${API_URL}/api/eventos/${id}`, {
+        method: 'DELETE',
+        headers: obtenerHeadersAutorizados()
+      });
       const datos = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) {
         throw new Error(datos.mensaje || 'No se pudo eliminar el evento');
@@ -210,7 +217,7 @@ export default function GestionarEventos() {
   const importarEventos = async (eventosAImportar) => {
     const respuesta = await fetch(`${API_URL}/api/eventos/importar`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: obtenerHeadersAutorizados(),
       body: JSON.stringify({ eventos: eventosAImportar })
     });
 

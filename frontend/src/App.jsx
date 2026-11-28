@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Login from './Login';
 import InicioPagina from './pages/InicioPagina.jsx';
 import CatalogoPagina from './pages/CatalogoPagina.jsx';
@@ -51,10 +51,34 @@ const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
     return rolRespaldo || 'GERENTE_GENERAL';
 };
 
+const obtenerExpiracionToken = (token) => {
+    const segmentoPayload = token?.split('.')[1];
+    if (!segmentoPayload) return null;
+
+    try {
+        const payloadBase64 = segmentoPayload
+            .replace(/-/g, '+')
+            .replace(/_/g, '/');
+        const payload = JSON.parse(atob(payloadBase64.padEnd(Math.ceil(payloadBase64.length / 4) * 4, '=')));
+        return Number.isFinite(payload.exp) ? payload.exp * 1000 : null;
+    } catch {
+        return null;
+    }
+};
+
 function App() {
     const [usuario, setUsuario] = useState(null);
     const [seccionActual, setSeccionActual] = useState('/home');
     const [vistaPublica, setVistaPublica] = useState('inicio');
+
+    const handleLogout = useCallback((vista = 'inicio') => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('usuario');
+        localStorage.removeItem('rol');
+        setUsuario(null);
+        setSeccionActual('/home');
+        setVistaPublica(vista);
+    }, []);
 
     useEffect(() => {
         const usuarioGuardado = localStorage.getItem('usuario');
@@ -62,22 +86,51 @@ function App() {
 
         if (usuarioGuardado && token) {
             try {
+                const expiracion = obtenerExpiracionToken(token);
+                if (!expiracion || expiracion <= Date.now()) {
+                    handleLogout('login');
+                    return;
+                }
                 setUsuario(JSON.parse(usuarioGuardado));
-            } catch (e) {
-                localStorage.removeItem('usuario');
-                localStorage.removeItem('token');
+            } catch {
+                handleLogout('login');
             }
         }
-    }, []);
+    }, [handleLogout]);
 
-    const handleLogout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('usuario');
-        localStorage.removeItem('rol');
-        setUsuario(null);
-        setSeccionActual('/home');
-        setVistaPublica('inicio');
-    };
+    useEffect(() => {
+        if (!usuario) return undefined;
+
+        const expiracion = obtenerExpiracionToken(localStorage.getItem('token'));
+        if (!expiracion) {
+            handleLogout('login');
+            return undefined;
+        }
+
+        const cerrarSesionSiExpirado = () => {
+            if (Date.now() >= expiracion) {
+                handleLogout('login');
+            }
+        };
+        const temporizador = window.setTimeout(
+            cerrarSesionSiExpirado,
+            Math.max(0, expiracion - Date.now())
+        );
+        const revisarAlVolver = () => {
+            if (document.visibilityState === 'visible') cerrarSesionSiExpirado();
+        };
+        const revisarOtraPestana = (evento) => {
+            if (evento.key === 'token' && evento.newValue === null) handleLogout('login');
+        };
+
+        document.addEventListener('visibilitychange', revisarAlVolver);
+        window.addEventListener('storage', revisarOtraPestana);
+        return () => {
+            window.clearTimeout(temporizador);
+            document.removeEventListener('visibilitychange', revisarAlVolver);
+            window.removeEventListener('storage', revisarOtraPestana);
+        };
+    }, [usuario, handleLogout]);
 
     const handleUpdateUsuario = (nuevoUsuario) => {
         setUsuario((prevUsuario) => {

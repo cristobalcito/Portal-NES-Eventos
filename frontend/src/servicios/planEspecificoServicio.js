@@ -49,6 +49,19 @@ export const obtenerPlanesEspecificosServicio = async () => {
   return await res.json();
 };
 
+export const obtenerRecursosHorarioServicio = async (fecha, excluirEventoId) => {
+  const parametros = new URLSearchParams({ fecha });
+  if (excluirEventoId) parametros.set('excluirEventoId', excluirEventoId);
+  const res = await fetch(`${API_URL}/api/planes-especificos/recursos?${parametros}`, {
+    headers: obtenerHeaders()
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.mensaje || 'Error al obtener la disponibilidad de recursos.');
+  }
+  return await res.json();
+};
+
 export const modificarPlanEspecificoServicio = async (idPE, datos) => {
   const res = await fetch(`${API_URL}/api/planes-especificos/${idPE}`, {
     method: 'PUT',

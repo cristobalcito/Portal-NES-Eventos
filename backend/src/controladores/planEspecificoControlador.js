@@ -5,6 +5,7 @@ const {
   evaluarAjusteAsistentes,
   evaluarReprogramacionFecha
 } = require('../utilidades/reglasEvento');
+const { obtenerAsignacionesParaFecha, obtenerRangoFecha } = require('../servicios/disponibilidadInventarioEvento');
 
 // Función auxiliar para validar el orden lógico del horario (opcional, pero si se envía debe cumplir Salida < Llegada < Vuelta)
 const validarHorarioEvento = (horario) => {
@@ -37,6 +38,33 @@ const validarHorarioEvento = (horario) => {
 // 1. Obtener todos los planes especificos / eventos para el Horario Compartido
 const obtenerPlanesEspecificos = async (req, res, next) => {
   try {
+    if (!req.usuario?.rut) {
+      return res.status(403).json({ mensaje: 'No tienes permisos para consultar el horario compartido.' });
+    }
+
+    const usuarioDb = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: {
+        nombre: true,
+        gerenteGeneral: true,
+        personalOperaciones: true,
+        cliente: true,
+        personalEventual: true
+      }
+    });
+
+    if (!usuarioDb) {
+      return res.status(403).json({ mensaje: 'No tienes permisos para consultar el horario compartido.' });
+    }
+
+    const esCliente = Boolean(usuarioDb.cliente);
+    const esPersonalEventual = Boolean(usuarioDb.personalEventual);
+    const esPersonalInterno = Boolean(usuarioDb.gerenteGeneral || usuarioDb.personalOperaciones);
+
+    if (!esCliente && !esPersonalEventual && !esPersonalInterno) {
+      return res.status(403).json({ mensaje: 'No tienes permisos para consultar el horario compartido.' });
+    }
+
     const planes = await prisma.planEspecifico.findMany({
       include: {
         horario: true,
@@ -47,29 +75,114 @@ const obtenerPlanesEspecificos = async (req, res, next) => {
       }
     });
 
-    let usuarioDb = null;
-    if (req.usuario?.rut) {
-      usuarioDb = await prisma.usuario.findUnique({
-        where: { rut: req.usuario.rut }
-      });
-    }
-
-    const rolUsuario = (req.usuario?.rol || req.usuario?.tipo || usuarioDb?.rol || '').toUpperCase();
-    const esCliente =
-      rolUsuario === 'CLIENTE' ||
-      Boolean(req.usuario?.cliente) ||
-      Boolean(usuarioDb?.cliente);
-
     if (esCliente) {
-      const disponibilidad = planes.map((plan) => ({
-        idPE: plan.idPE,
-        fecha: plan.fecha,
-        ocupado: true
-      }));
+      const rutCliente = req.usuario.rut.toLowerCase();
+      const disponibilidad = planes.map((plan) => {
+        if (plan.clienteRut?.toLowerCase() !== rutCliente) {
+          return { idPE: plan.idPE, fecha: plan.fecha, ocupado: true };
+        }
+
+        return {
+          idPE: plan.idPE,
+          fecha: plan.fecha,
+          ocupado: true,
+          descripcion: plan.descripcion,
+          lugar: plan.lugar,
+          numPersonas: plan.numPersonas,
+          costoTotal: plan.costoTotal,
+          estadoCotizacion: plan.estadoCotizacion,
+          horario: plan.horario,
+          esPropio: true
+        };
+      });
       return res.status(200).json(disponibilidad);
     }
 
-    res.status(200).json(planes);
+    if (esPersonalEventual && !esPersonalInterno) {
+      const nombre = usuarioDb.nombre.toLowerCase();
+      const rut = req.usuario.rut.toLowerCase();
+      const asignados = planes.filter((plan) => {
+        const personal = String(plan.personal || '').toLowerCase();
+        return (nombre && personal.includes(nombre)) || personal.includes(rut);
+      });
+      return res.status(200).json(asignados);
+    }
+
+    return res.status(200).json(planes);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const obtenerRecursosHorario = async (req, res, next) => {
+  try {
+    if (!req.usuario?.rut) {
+      return res.status(403).json({ mensaje: 'No tienes permisos para consultar los recursos.' });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: { gerenteGeneral: true, personalOperaciones: true }
+    });
+
+    if (!usuario || !(usuario.gerenteGeneral || usuario.personalOperaciones)) {
+      return res.status(403).json({ mensaje: 'Solo el personal interno puede consultar la disponibilidad de recursos.' });
+    }
+
+    const fecha = req.query.fecha;
+    if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      return res.status(400).json({ mensaje: 'Debe indicar una fecha válida para consultar recursos.' });
+    }
+
+    const rangoFecha = obtenerRangoFecha(fecha);
+    if (!rangoFecha || rangoFecha.inicio.toISOString().slice(0, 10) !== fecha) {
+      return res.status(400).json({ mensaje: 'La fecha para consultar recursos no es válida.' });
+    }
+
+    const excluirEventoId = req.query.excluirEventoId === undefined
+      ? undefined
+      : Number(req.query.excluirEventoId);
+    if (excluirEventoId !== undefined &&
+        (!Number.isInteger(excluirEventoId) || excluirEventoId <= 0)) {
+      return res.status(400).json({ mensaje: 'El id del evento a excluir no es válido.' });
+    }
+
+    const asignaciones = await obtenerAsignacionesParaFecha(prisma, fecha, excluirEventoId);
+    const reservadoPorInventario = asignaciones.reduce((acumulado, asignacion) => {
+      acumulado.set(
+        asignacion.inventarioId,
+        (acumulado.get(asignacion.inventarioId) || 0) + asignacion.cantidad
+      );
+      return acumulado;
+    }, new Map());
+
+    const recursos = await prisma.inventario.findMany({
+      orderBy: { producto: 'asc' },
+      include: {
+        mantenciones: {
+          where: { estado: 'en mantención' },
+          orderBy: { fechaRetornoEstimada: 'asc' },
+          select: {
+            id: true,
+            falla: true,
+            taller: true,
+            fechaEnvio: true,
+            fechaRetornoEstimada: true,
+            costoReparacion: true,
+            estado: true
+          }
+        }
+      }
+    });
+
+    return res.status(200).json(recursos.map((recurso) => {
+      const reservadoEnFecha = reservadoPorInventario.get(recurso.id) || 0;
+      return {
+        ...recurso,
+        reservadoEnFecha,
+        disponibleParaFecha: Math.max(0, Number(recurso.disponible) - reservadoEnFecha)
+      };
+    }));
   } catch (error) {
     next(error);
   }
@@ -202,6 +315,7 @@ const reprogramarFecha = async (req, res, next) => {
 
 module.exports = {
   obtenerPlanesEspecificos,
+  obtenerRecursosHorario,
   crearPlanEspecifico,
   modificarPlanEspecifico,
   eliminarPlanEspecifico,
