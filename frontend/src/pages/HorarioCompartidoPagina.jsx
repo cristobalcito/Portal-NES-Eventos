@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { obtenerPlanesEspecificosServicio } from '../servicios/planEspecificoServicio.js';
+import {
+  obtenerPlanesEspecificosServicio,
+  obtenerRecursosHorarioServicio
+} from '../servicios/planEspecificoServicio.js';
 import { calcularBloqueOperativo, detectarCrucesDelDia, extraerFechaClave } from '../utilidades/agendaOperativa.js';
 
 const UMBRAL_EVENTO_GRANDE = 100;
-const FLOTA_TOTAL_VEHICULOS = 4;
-
 const CATALOGO_ESTADOS = {
   COTIZADO: { etiqueta: 'Cotizado', bg: '#f1f5f9', color: '#475569' },
   CONFIRMADO: { etiqueta: 'Confirmado', bg: '#dcfce7', color: '#166534' },
@@ -14,7 +15,7 @@ const CATALOGO_ESTADOS = {
 };
 
 const obtenerDatosEstado = (evento) => {
-  const raw = evento.estado || evento.estadoEvento || evento.etapa || 'CONFIRMADO';
+  const raw = evento.estadoCotizacion || evento.estado || evento.estadoEvento || evento.etapa || 'COTIZADO';
   const clave = String(raw)
     .toUpperCase()
     .normalize('NFD')
@@ -30,10 +31,10 @@ const formatearFechaLegible = (fechaClave) => {
   return `${dia}/${mes}/${anio}`;
 };
 
-const obtenerSesionUsuario = () => {
+const obtenerSesionUsuario = (usuarioProp) => {
   try {
     const usuarioRaw = localStorage.getItem('usuario');
-    let usuario = usuarioRaw ? JSON.parse(usuarioRaw) : null;
+    let usuario = usuarioProp || (usuarioRaw ? JSON.parse(usuarioRaw) : null);
 
     const token = localStorage.getItem('token');
     if (!usuario && token) {
@@ -71,17 +72,20 @@ const obtenerSesionUsuario = () => {
   }
 };
 
-export default function HorarioCompartidoPagina() {
+export default function HorarioCompartidoPagina({ usuario } = {}) {
   const [eventos, setEventos] = useState([]);
+  const [recursos, setRecursos] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [errorApi, setErrorApi] = useState(false);
+  const [errorRecursos, setErrorRecursos] = useState('');
+  const [cargandoRecursos, setCargandoRecursos] = useState(false);
 
   const [fechaActual, setFechaActual] = useState(new Date());
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
   const [avisoCliente, setAvisoCliente] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('TODOS');
 
-  const sesion = obtenerSesionUsuario();
+  const sesion = obtenerSesionUsuario(usuario);
   const esCliente = sesion.rol === 'CLIENTE';
   const esPersonalEventual = sesion.rol === 'PERSONAL_EVENTUAL';
   const esEquipoInterno = sesion.rol === 'INTERNO';
@@ -104,6 +108,33 @@ export default function HorarioCompartidoPagina() {
     };
     cargarDatos();
   }, []);
+
+  useEffect(() => {
+    if (!esEquipoInterno || !diaSeleccionado?.fecha) return;
+
+    let activo = true;
+    const cargarRecursos = async () => {
+      try {
+        setCargandoRecursos(true);
+        setErrorRecursos('');
+        setRecursos([]);
+        const respuesta = await obtenerRecursosHorarioServicio(diaSeleccionado.fecha);
+        if (activo) setRecursos(Array.isArray(respuesta) ? respuesta : []);
+      } catch (error) {
+        if (activo) {
+          setErrorRecursos(error.message || 'No se pudo cargar la disponibilidad de recursos.');
+          setRecursos([]);
+        }
+      } finally {
+        if (activo) setCargandoRecursos(false);
+      }
+    };
+
+    cargarRecursos();
+    return () => {
+      activo = false;
+    };
+  }, [esEquipoInterno, diaSeleccionado?.fecha]);
 
   const mesAnterior = () => {
     setFechaActual(new Date(fechaActual.getFullYear(), fechaActual.getMonth() - 1, 1));
@@ -137,7 +168,7 @@ export default function HorarioCompartidoPagina() {
         }
 
         if (esEquipoInterno && filtroEstado !== 'TODOS') {
-          const raw = ev.estado || ev.estadoEvento || ev.etapa || 'CONFIRMADO';
+          const raw = ev.estadoCotizacion || ev.estado || ev.estadoEvento || ev.etapa || 'COTIZADO';
           const claveEstado = String(raw)
             .toUpperCase()
             .normalize('NFD')
@@ -195,7 +226,7 @@ export default function HorarioCompartidoPagina() {
         resumenCapacidad: 'Libre',
         espaciosReservados: [],
         vehiculosComprometidos: 0,
-        vehiculosDisponibles: FLOTA_TOTAL_VEHICULOS,
+        vehiculosDisponibles: 0,
       };
     }
 
@@ -234,21 +265,6 @@ export default function HorarioCompartidoPagina() {
       alertasCapacidad.push(`Capacidad excedida: hay ${totalEventos} eventos pequeños agendados (máximo 2 por día).`);
     }
 
-    const vehiculosComprometidos = conBloques.reduce((acc, ev) => {
-      if (ev.infoEstado.etiqueta === 'Finalizado') return acc;
-      const asignados = Number(ev.vehiculosAsignados);
-      if (!Number.isNaN(asignados) && asignados > 0) return acc + asignados;
-      return acc + (ev.esGrande ? 2 : 1);
-    }, 0);
-
-    const vehiculosDisponibles = Math.max(0, FLOTA_TOTAL_VEHICULOS - vehiculosComprometidos);
-
-    if (vehiculosComprometidos > FLOTA_TOTAL_VEHICULOS) {
-      alertasCapacidad.push(
-        `Flota insuficiente: se requieren ${vehiculosComprometidos} vehículos y la empresa dispone de ${FLOTA_TOTAL_VEHICULOS}.`
-      );
-    }
-
     const espaciosReservados = [
       ...new Set(
         conBloques
@@ -269,19 +285,30 @@ export default function HorarioCompartidoPagina() {
       hayConflicto: cruces.length > 0 || alertasCapacidad.length > 0,
       resumenCapacidad,
       espaciosReservados,
-      vehiculosComprometidos,
-      vehiculosDisponibles,
+      vehiculosComprometidos: 0,
+      vehiculosDisponibles: 0,
     };
   };
 
   const manejarClicDia = (fechaClave, tieneOcupacion, analisis) => {
     if (esCliente) {
       const fechaTexto = formatearFechaLegible(fechaClave);
+      const eventosPropios = (eventosPorFecha[fechaClave] || []).filter((evento) => evento.esPropio);
       setAvisoCliente(
-        tieneOcupacion
+        eventosPropios.length > 0
+          ? `El día ${fechaTexto} corresponde a uno de tus eventos.`
+          : tieneOcupacion
           ? `El día ${fechaTexto} ya se encuentra reservado. Selecciona una fecha marcada como Disponible.`
           : `El día ${fechaTexto} está disponible para agendar tu evento.`
       );
+      if (eventosPropios.length > 0) {
+        setDiaSeleccionado({
+          fecha: fechaClave,
+          analisis: analizarDiaOperativo(eventosPropios)
+        });
+      } else {
+        setDiaSeleccionado(null);
+      }
       return;
     }
 
@@ -708,11 +735,13 @@ export default function HorarioCompartidoPagina() {
         )}
       </div>
 
-      {diaSeleccionado && !esCliente && (
+      {diaSeleccionado && (!esCliente || diaSeleccionado.analisis.eventosEnriquecidos.length > 0) && (
         <div style={styles.modalOverlay} onClick={() => setDiaSeleccionado(null)}>
           <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
-              <h3 style={{ margin: 0, color: '#0f172a' }}>Eventos del {formatearFechaLegible(diaSeleccionado.fecha)}</h3>
+              <h3 style={{ margin: 0, color: '#0f172a' }}>
+                {esCliente ? 'Datos de tu evento' : `Eventos del ${formatearFechaLegible(diaSeleccionado.fecha)}`}
+              </h3>
               {esEquipoInterno && (
                 <span style={{ fontSize: '0.8rem', backgroundColor: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }}>
                   {diaSeleccionado.analisis.resumenCapacidad}
@@ -733,15 +762,6 @@ export default function HorarioCompartidoPagina() {
                 flexDirection: 'column',
                 gap: '4px'
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span><strong>Flota vehicular disponible:</strong></span>
-                  <span style={{
-                    fontWeight: 'bold',
-                    color: diaSeleccionado.analisis.vehiculosDisponibles === 0 ? '#b91c1c' : '#166534'
-                  }}>
-                    {diaSeleccionado.analisis.vehiculosDisponibles} de {FLOTA_TOTAL_VEHICULOS} vehículos ({diaSeleccionado.analisis.vehiculosComprometidos} comprometidos)
-                  </span>
-                </div>
                 <div>
                   <strong>Espacios reservados:</strong>{' '}
                   {diaSeleccionado.analisis.espaciosReservados.length > 0
@@ -749,6 +769,55 @@ export default function HorarioCompartidoPagina() {
                     : 'Sin recintos especificados'}
                 </div>
               </div>
+            )}
+
+            {esEquipoInterno && (
+              <section style={{
+                marginTop: '12px',
+                padding: '10px 12px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                color: '#334155'
+              }}>
+                <h4 style={{ margin: '0 0 8px', color: '#334155' }}>Disponibilidad actual de recursos</h4>
+                {cargandoRecursos ? (
+                  <p style={{ margin: 0 }}>Cargando inventario y mantenciones...</p>
+                ) : errorRecursos ? (
+                  <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>{errorRecursos}</p>
+                ) : recursos.length === 0 ? (
+                  <p style={{ margin: 0 }}>No hay recursos de inventario registrados.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {recursos.map((recurso) => (
+                      <div key={recurso.id} style={{ padding: '8px', backgroundColor: '#fff', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                          <strong>{recurso.producto}{recurso.marca ? ` - ${recurso.marca}` : ''}</strong>
+                          <span>{recurso.disponibleParaFecha} disponibles para la fecha</span>
+                        </div>
+                        <div style={{ color: '#64748b', marginTop: '2px' }}>
+                          Ocupados: {recurso.ocupado} | En mantención: {recurso.mantencion}
+                          {' | Reservados en eventos: '}{recurso.reservadoEnFecha}
+                        </div>
+                        {recurso.mantenciones?.map((mantencion) => (
+                          <div key={mantencion.id} style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1' }}>
+                            <strong>Mantención:</strong> {mantencion.falla}
+                            {mantencion.taller && ` · Taller: ${mantencion.taller}`}
+                            {' · Retorno estimado: '}
+                            {new Date(mantencion.fechaRetornoEstimada).toLocaleDateString('es-CL')}
+                            {' · Costo registrado: '}
+                            {`$${Number(mantencion.costoReparacion).toLocaleString('es-CL')}`}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                    <p style={{ margin: 0, color: '#64748b' }}>
+                      La disponibilidad descuenta las asignaciones de eventos activos en la fecha seleccionada.
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
 
             {esEquipoInterno && diaSeleccionado.analisis.hayConflicto && (
@@ -773,7 +842,7 @@ export default function HorarioCompartidoPagina() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '380px', overflowY: 'auto', margin: '1rem 0' }}>
               {diaSeleccionado.analisis.eventosEnriquecidos.map((ev, index) => {
                 const max = ev.numPersonas || ev.capacidadMaxima || ev.aforoMaximo;
-                const asis = ev.asistentesConfirmados ?? ev.asistentes ?? ev.asistentesEstimados ?? 0;
+                const asis = ev.asistentesConfirmados ?? ev.personasConfirmadas ?? ev.asistentes ?? ev.asistentesEstimados ?? 0;
                 const pct = calcularPorcentajeAforo(asis, max);
 
                 return (
@@ -809,7 +878,23 @@ export default function HorarioCompartidoPagina() {
                     </div>
 
                     <p style={{ margin: '4px 0', fontSize: '0.9rem' }}><strong>Lugar:</strong> {ev.lugar || 'No especificado'}</p>
-                    <p style={{ margin: '4px 0', fontSize: '0.9rem' }}><strong>Encargado/Personal:</strong> {ev.personal || 'Sin asignar'}</p>
+                    {esCliente ? (
+                      <>
+                        <p style={{ margin: '4px 0', fontSize: '0.9rem' }}>
+                          <strong>Estado de cotización:</strong> {ev.infoEstado.etiqueta}
+                        </p>
+                        <p style={{ margin: '4px 0', fontSize: '0.9rem' }}>
+                          <strong>Invitados:</strong> {ev.numPersonas}
+                        </p>
+                        <p style={{ margin: '4px 0', fontSize: '0.9rem' }}>
+                          <strong>Costo total:</strong> ${Number(ev.costoTotal || 0).toLocaleString('es-CL')}
+                        </p>
+                      </>
+                    ) : (
+                      <p style={{ margin: '4px 0', fontSize: '0.9rem' }}>
+                        <strong>Encargado/Personal:</strong> {ev.personal || 'Sin asignar'}
+                      </p>
+                    )}
 
                     <div style={{ marginTop: '8px', padding: '8px 10px', backgroundColor: '#faf5ff', borderRadius: '6px', border: '1px solid #e9d5ff' }}>
                       <p style={{ margin: '0 0 4px 0', fontSize: '0.85rem', color: '#3b0764' }}>

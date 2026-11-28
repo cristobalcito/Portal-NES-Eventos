@@ -2,13 +2,12 @@
 
 const API_URL = 'http://localhost:3000/api/usuarios'; // Ajusta a tu URL backend
 
-// Función auxiliar para obtener el header con el RUT del Gerente General
+// El backend valida la identidad y el rol a partir del JWT.
 const obtenerHeaders = () => {
-  const usuarioGuardado = localStorage.getItem('usuario');
-  const usuario = usuarioGuardado ? JSON.parse(usuarioGuardado) : null;
+  const token = localStorage.getItem('token');
   return {
     'Content-Type': 'application/json',
-    'x-usuario-rut': usuario?.rut || ''
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
   };
 };
 
@@ -17,8 +16,8 @@ export const obtenerUsuarios = async () => {
     method: 'GET',
     headers: obtenerHeaders()
   });
-  const data = await res.json();
-  if (!res.ok) throw { response: { data } };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { response: { status: res.status, data } };
   return data;
 };
 
@@ -28,8 +27,8 @@ export const crearUsuario = async (datosUsuario) => {
     headers: obtenerHeaders(),
     body: JSON.stringify(datosUsuario)
   });
-  const data = await res.json();
-  if (!res.ok) throw { response: { data } };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { response: { status: res.status, data } };
   return data;
 };
 
@@ -39,8 +38,8 @@ export const modificarUsuario = async (rut, datosActualizar) => {
     headers: obtenerHeaders(),
     body: JSON.stringify(datosActualizar)
   });
-  const data = await res.json();
-  if (!res.ok) throw { response: { data } };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { response: { status: res.status, data } };
   return data;
 };
 
@@ -49,7 +48,7 @@ export const eliminarUsuario = async (rut) => {
     method: 'DELETE',
     headers: obtenerHeaders()
   });
-  const data = await res.json();
-  if (!res.ok) throw { response: { data } };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { response: { status: res.status, data } };
   return data;
 };

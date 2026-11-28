@@ -3,6 +3,7 @@ import {
   CONFIG_CATALOGO,
   CONFIG_PLAN_ESPECIFICO
 } from '../utilidades/catalogoConstantes.js';
+import { obtenerRecursosHorarioServicio } from '../servicios/planEspecificoServicio.js';
 
 const estadoInicial = {
   planBaseId: '',
@@ -12,6 +13,8 @@ const estadoInicial = {
   numPersonas: '',
   costoTotal: '',
   personal: '',
+  clienteRut: '',
+  estadoCotizacion: 'COTIZADO',
   horaSalida: '',
   horaLlegada: '',
   horaVuelta: ''
@@ -54,6 +57,8 @@ const estadoDesdeEvento = (evento) => ({
   numPersonas: evento.numPersonas != null ? String(evento.numPersonas) : '',
   costoTotal: evento.costoTotal != null ? String(Math.round(evento.costoTotal)) : '',
   personal: evento.personal && evento.personal !== 'No asignado' ? evento.personal : '',
+  clienteRut: evento.clienteRut || '',
+  estadoCotizacion: evento.estadoCotizacion || 'COTIZADO',
   horaSalida: evento.horario ? aHoraInput(evento.horario.horaSalida) : '',
   horaLlegada: evento.horario ? aHoraInput(evento.horario.horaLlegada) : '',
   horaVuelta: evento.horario ? aHoraInput(evento.horario.horaVuelta) : ''
@@ -75,6 +80,8 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
   const [planesBase, setPlanesBase] = useState([]);
   const [listaInventario, setListaInventario] = useState([]);
   const [equipamientoSeleccionado, setEquipamientoSeleccionado] = useState([]);
+  const [cargandoInventario, setCargandoInventario] = useState(false);
+  const [errorInventario, setErrorInventario] = useState('');
   const [rangoPrecioPermitido, setRangoPrecioPermitido] = useState(null);
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -102,12 +109,36 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
         })
         .catch((err) => console.error("Error al cargar planes base:", err));
 
-      fetch(`${API_URL}/api/inventario`)
-        .then((res) => res.json())
-        .then((data) => setListaInventario(Array.isArray(data) ? data : (data.datos || data.data || [])))
-        .catch((err) => console.error("Error al cargar inventario:", err));
     }
   }, [isOpen, API_URL]);
+
+  useEffect(() => {
+    if (!isOpen || !formData.fecha) return undefined;
+
+    let activa = true;
+    setCargandoInventario(true);
+    setErrorInventario('');
+    obtenerRecursosHorarioServicio(
+      formData.fecha,
+      eventoInicial?.idPE || eventoInicial?.id
+    )
+      .then((recursos) => {
+        if (activa) setListaInventario(Array.isArray(recursos) ? recursos : []);
+      })
+      .catch((errorCarga) => {
+        if (activa) {
+          setListaInventario([]);
+          setErrorInventario(errorCarga.message || 'No se pudo cargar la disponibilidad de inventario.');
+        }
+      })
+      .finally(() => {
+        if (activa) setCargandoInventario(false);
+      });
+
+    return () => {
+      activa = false;
+    };
+  }, [isOpen, formData.fecha, eventoInicial?.idPE, eventoInicial?.id]);
 
   // Reiniciar (o precargar en modo edición) el formulario al abrir
   useEffect(() => {
@@ -120,9 +151,15 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
           fecha: obtenerFechaMinima()
         });
       }
-      setEquipamientoSeleccionado([]);
+      setEquipamientoSeleccionado(
+        (eventoInicial?.asignacionesInventario || []).map((asignacion) => ({
+          productoId: asignacion.inventarioId,
+          cantidad: asignacion.cantidad
+        }))
+      );
       setRangoPrecioPermitido(null);
       setError('');
+      setErrorInventario('');
       setGuardando(false);
       setAlertaRegla('');
     }
@@ -280,6 +317,17 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
       return 'El costo total debe ser un número entero positivo (sin decimales ni negativos).';
     }
 
+    if (cargandoInventario) return 'Espera a que se cargue la disponibilidad de inventario.';
+    if (errorInventario) return errorInventario;
+
+    for (const asignacion of equipamientoSeleccionado) {
+      const recurso = listaInventario.find((item) => item.id === asignacion.productoId);
+      const disponible = Number(recurso?.disponibleParaFecha ?? 0);
+      if (asignacion.cantidad > disponible) {
+        return `Sólo hay ${disponible} unidad(es) de ${recurso?.producto || 'este recurso'} disponibles para la fecha seleccionada.`;
+      }
+    }
+
     // Validación del ±25% respecto al Plan Base
     if (rangoPrecioPermitido) {
       if (costo < rangoPrecioPermitido.min || costo > rangoPrecioPermitido.max) {
@@ -328,6 +376,8 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
       numPersonas: Number(formData.numPersonas),
       costoTotal: Number(formData.costoTotal),
       personal: formData.personal.trim(),
+      clienteRut: formData.clienteRut.trim(),
+      estadoCotizacion: formData.estadoCotizacion,
       equipamientos: equipamientoSeleccionado,
       horario: tieneHorario
         ? {
@@ -478,21 +528,52 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
             </div>
           </div>
 
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>RUT del cliente (opcional)</label>
+              <input
+                type="text"
+                name="clienteRut"
+                value={formData.clienteRut}
+                onChange={handleChange}
+                style={inputStyle}
+                placeholder="Ej: 12345678-9"
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>Estado de cotización</label>
+              <select
+                name="estadoCotizacion"
+                value={formData.estadoCotizacion}
+                onChange={handleChange}
+                style={inputStyle}
+              >
+                <option value="COTIZADO">Cotizado</option>
+                <option value="CONFIRMADO">Confirmado</option>
+                <option value="EN_PREPARACION">En preparación</option>
+                <option value="EN_EJECUCION">En ejecución</option>
+                <option value="FINALIZADO">Finalizado</option>
+              </select>
+            </div>
+          </div>
+
           {/* Pre-asignación de Equipamiento de Inventario */}
-          {!esEdicion && (
-            <fieldset style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '10px 15px', backgroundColor: '#fafafa' }}>
-              <legend style={{ ...labelStyle, padding: '0 5px', marginBottom: 0 }}>📦 Asignar Equipamiento (Inventario)</legend>
+          <fieldset style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '10px 15px', backgroundColor: '#fafafa' }}>
+              <legend style={{ ...labelStyle, padding: '0 5px', marginBottom: 0 }}>Asignar equipamiento para esta fecha</legend>
+              {cargandoInventario && <p style={{ fontSize: '12px' }}>Consultando disponibilidad por fecha...</p>}
+              {errorInventario && <p role="alert" style={{ color: '#b3261e', fontSize: '12px' }}>{errorInventario}</p>}
               <select
                 onChange={(e) => {
                   agregarEquipamiento(e.target.value);
                   e.target.value = '';
                 }}
                 style={{ ...inputStyle, marginBottom: '8px', fontSize: '13px' }}
+                disabled={cargandoInventario || Boolean(errorInventario)}
               >
                 <option value="">-- Seleccionar producto --</option>
                 {listaInventario.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.producto} (Disponibles: {item.disponible})
+                  <option key={item.id} value={item.id} disabled={item.disponibleParaFecha <= 0}>
+                    {item.producto} (Disponibles para la fecha: {item.disponibleParaFecha})
                   </option>
                 ))}
               </select>
@@ -525,8 +606,7 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
                   })}
                 </div>
               )}
-            </fieldset>
-          )}
+          </fieldset>
 
           <fieldset style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '10px 15px' }}>
             <legend style={{ ...labelStyle, padding: '0 5px', marginBottom: 0 }}>Horario (opcional)</legend>

@@ -6,6 +6,7 @@ const {
   modificarPlanEspecifico,
   eliminarPlanEspecifico,
   obtenerPlanesEspecificos,
+  obtenerRecursosHorario,
   ajustarAsistentes,
   reprogramarFecha 
 } = require('../controladores/planEspecificoControlador');
@@ -13,6 +14,7 @@ const {
 // GET /api/planes-especificos
 // Obtiene la lista completa de planes específicos / eventos para el horario compartido
 router.get('/', autenticarToken, obtenerPlanesEspecificos); 
+router.get('/recursos', autenticarToken, obtenerRecursosHorario);
 
 // POST /api/planes-especificos
 router.post('/', crearPlanEspecifico);

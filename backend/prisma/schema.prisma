@@ -44,6 +44,7 @@ model Cliente {
   fono                  String
   encuestasSatisfaccion EncuestaSatisfaccion[]
   alertas               Alerta[]
+  planesEspecificos     PlanEspecifico[]
 }
 
 model PersonalEventual {
@@ -112,11 +113,17 @@ model PlanEspecifico {
   personasConfirmadas Int @default(0)
   personal          String
   fecha             DateTime
+  estadoCotizacion  String            @default("COTIZADO")
+  clienteRut        String?
+  cliente           Cliente?          @relation(fields: [clienteRut], references: [rut], onDelete: SetNull)
   planBaseId        Int?
   planBase          PlanBase?         @relation(fields: [planBaseId], references: [idPL])
   horario           Horario?
   equiposArrendados EquipoArrendado[]
+  asignacionesInventario AsignacionInventarioEvento[]
   alertas           Alerta[]
+
+  @@index([clienteRut])
 }
 
 model Horario {
@@ -169,8 +176,22 @@ model Inventario {
   updatedAt  DateTime @updatedAt
 
   mantenciones Mantencion[]
+  asignacionesEventos AsignacionInventarioEvento[]
 
   @@map("inventario")
+}
+
+model AsignacionInventarioEvento {
+  id               Int            @id @default(autoincrement())
+  planEspecificoId Int
+  inventarioId     Int
+  cantidad         Int
+  planEspecifico   PlanEspecifico @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  inventario       Inventario     @relation(fields: [inventarioId], references: [id], onDelete: Restrict)
+
+  @@unique([planEspecificoId, inventarioId])
+  @@index([inventarioId])
+  @@map("asignacion_inventario_evento")
 }
 
 // Mantención de equipos (RU-2 y RU-3)

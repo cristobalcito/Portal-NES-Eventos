@@ -28,6 +28,9 @@ jest.mock('../src/lib/prisma', function() {
     inventario: {
       findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), create: jest.fn(), update: jest.fn()
     },
+    asignacionInventarioEvento: {
+      findMany: jest.fn().mockResolvedValue([]), create: jest.fn(), deleteMany: jest.fn()
+    },
     mantencion: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     equipoArrendado: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
     proveedor: { upsert: jest.fn() },
@@ -259,11 +262,66 @@ describe('Caja negra - autenticación y autorización JWT', function() {
   });
 
   test('token válido permite consultar horario compartido', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null,
+      cliente: null, personalEventual: null, nombre: 'Gerente'
+    });
     prisma.planEspecifico.findMany.mockResolvedValue([]);
     var token = crearToken('12345678-5', 'GERENTE_GENERAL');
     var res = await request(app).get('/api/planes-especificos').set('Authorization', 'Bearer ' + token);
     expect(res.statusCode).toBe(200);
     registrarCaso('/api/planes-especificos', 'Authorization', 'Bearer JWT GERENTE_GENERAL', 'JWT válido firmado por el backend', 200, res.statusCode, 'Token válido');
+  });
+
+  test('cliente sólo recibe detalles de sus eventos en el horario', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      cliente: { rut: '18765432-7' }, gerenteGeneral: null,
+      personalOperaciones: null, personalEventual: null, nombre: 'Cliente'
+    });
+    prisma.planEspecifico.findMany.mockResolvedValueOnce([
+      {
+        idPE: 1, fecha: new Date('2026-12-20'), clienteRut: '18765432-7',
+        descripcion: 'Mi evento', lugar: 'Collao', numPersonas: 80, costoTotal: 500000,
+        estadoCotizacion: 'COTIZADO', horario: null
+      },
+      {
+        idPE: 2, fecha: new Date('2026-12-21'), clienteRut: '11111111-1',
+        descripcion: 'Evento privado', estadoCotizacion: 'CONFIRMADO', horario: null
+      }
+    ]);
+
+    var res = await request(app).get('/api/planes-especificos')
+      .set('Authorization', 'Bearer ' + crearToken('18765432-7', 'CLIENTE'));
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body[0]).toMatchObject({ descripcion: 'Mi evento', estadoCotizacion: 'COTIZADO', esPropio: true });
+    expect(res.body[1]).toEqual({ idPE: 2, fecha: '2026-12-21T00:00:00.000Z', ocupado: true });
+  });
+
+  test('disponibilidad de recursos requiere personal interno', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null
+    });
+    prisma.inventario.findMany.mockResolvedValueOnce([
+      { id: 1, producto: 'Sillas', stock: 100, disponible: 80, ocupado: 10, mantencion: 10, mantenciones: [] }
+    ]);
+    prisma.asignacionInventarioEvento.findMany.mockResolvedValueOnce([
+      { inventarioId: 1, cantidad: 15 }
+    ]);
+    var res = await request(app).get('/api/planes-especificos/recursos')
+      .query({ fecha: '2026-12-20' })
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'));
+    expect(res.statusCode).toBe(200);
+    expect(res.body[0]).toMatchObject({
+      producto: 'Sillas', disponible: 80, reservadoEnFecha: 15, disponibleParaFecha: 65
+    });
+
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: null, personalOperaciones: null
+    });
+    var denegado = await request(app).get('/api/planes-especificos/recursos')
+      .set('Authorization', 'Bearer ' + crearToken('18765432-7', 'CLIENTE'));
+    expect(denegado.statusCode).toBe(403);
   });
 
   test('alertas permiten gerente y rechazan cliente', async function() {
@@ -343,48 +401,101 @@ describe('Caja negra - módulos operativos', function() {
   });
 
   test('crear evento valida campos obligatorios', async function() {
-    var res = await request(app).post('/api/eventos').send({});
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    var res = await request(app).post('/api/eventos')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({});
     expect(res.statusCode).toBe(400);
     registrarCaso('/api/eventos', 'POST body', '{}', 'Todos los campos obligatorios', 400, res.statusCode, 'Evento vacío rechazado');
   });
 
   test('crear evento válido acepta personas, costo y fecha válidos', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    prisma.cliente.findUnique.mockResolvedValueOnce({ rut: '18765432-7' });
+    prisma.inventario.findUnique.mockResolvedValueOnce({ id: 1, producto: 'Sillas', disponible: 20 });
+    prisma.asignacionInventarioEvento.findMany.mockResolvedValueOnce([]);
     prisma.planEspecifico.create.mockResolvedValueOnce({
       idPE: 1, descripcion: 'Boda', lugar: 'Collao', fecha: new Date('2026-12-20'), numPersonas: 100,
-      personasConfirmadas: 0, personal: 'Equipo', costoTotal: 500000, horario: null
+      personasConfirmadas: 0, personal: 'Equipo', costoTotal: 500000, estadoCotizacion: 'COTIZADO',
+      clienteRut: '18765432-7', horario: null, asignacionesInventario: [{ inventarioId: 1, cantidad: 5 }]
     });
-    var res = await request(app).post('/api/eventos').send({
+    var res = await request(app).post('/api/eventos')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({
       descripcion: 'Boda', lugar: 'Collao', fecha: '2026-12-20', numPersonas: 100,
-      personasConfirmadas: 0, personal: 'Equipo', costoTotal: 500000
+      personasConfirmadas: 0, personal: 'Equipo', costoTotal: 500000,
+      estadoCotizacion: 'COTIZADO', clienteRut: '18.765.432-7',
+      equipamientos: [{ productoId: 1, cantidad: 5 }]
     });
     expect(res.statusCode).toBe(201);
+    expect(res.body.clienteRut).toBe('18765432-7');
+    expect(res.body.estadoCotizacion).toBe('COTIZADO');
+    expect(prisma.planEspecifico.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        asignacionesInventario: { create: [{ inventarioId: 1, cantidad: 5 }] }
+      })
+    }));
     registrarCaso('/api/eventos', 'numPersonas/costoTotal', '100 / 500000', 'numPersonas > 0; costo >= 0', 201, res.statusCode, 'Evento válido creado');
   });
 
+  test('crear evento rechaza equipamiento sobreasignado en la misma fecha', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    prisma.inventario.findUnique.mockResolvedValueOnce({ id: 1, producto: 'Sillas', disponible: 10 });
+    prisma.asignacionInventarioEvento.findMany.mockResolvedValueOnce([
+      { inventarioId: 1, cantidad: 8 }
+    ]);
+
+    var res = await request(app).post('/api/eventos')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({
+        descripcion: 'Matrimonio', lugar: 'Collao', fecha: '2026-12-20',
+        numPersonas: 100, costoTotal: 500000,
+        equipamientos: [{ productoId: 1, cantidad: 3 }]
+      });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.body.mensaje).toMatch(/Stock insuficiente/);
+    expect(prisma.planEspecifico.create).not.toHaveBeenCalled();
+  });
+
   test('asistencia rechaza confirmados negativos y superiores al aforo', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
     prisma.planEspecifico.findUnique.mockResolvedValueOnce({ idPE: 1, numPersonas: 100 });
-    var negativo = await request(app).patch('/api/eventos/1/asistencia').send({ personasConfirmadas: -1 });
+    var negativo = await request(app).patch('/api/eventos/1/asistencia')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({ personasConfirmadas: -1 });
     expect(negativo.statusCode).toBe(400);
     registrarCaso('/api/eventos/:id/asistencia', 'personasConfirmadas', -1, 'Entero >= 0 y <= numPersonas', 400, negativo.statusCode, 'Valor negativo inválido');
 
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
     prisma.planEspecifico.findUnique.mockResolvedValueOnce({ idPE: 1, numPersonas: 100 });
-    var exceso = await request(app).patch('/api/eventos/1/asistencia').send({ personasConfirmadas: 101 });
+    var exceso = await request(app).patch('/api/eventos/1/asistencia')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({ personasConfirmadas: 101 });
     expect(exceso.statusCode).toBe(400);
     registrarCaso('/api/eventos/:id/asistencia', 'personasConfirmadas', 101, 'Máximo: numPersonas = 100', 400, exceso.statusCode, 'Exceso sobre aforo');
   });
 
   test('importación rechaza lista vacía y supera el máximo de 200', async function() {
-    var vacia = await request(app).post('/api/eventos/importar').send({ eventos: [] });
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    var vacia = await request(app).post('/api/eventos/importar')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({ eventos: [] });
     expect(vacia.statusCode).toBe(400);
     registrarCaso('/api/eventos/importar', 'eventos.length', 0, 'Debe contener 1 a 200 eventos', 400, vacia.statusCode, 'Lista vacía');
 
-    var demasiados = await request(app).post('/api/eventos/importar').send({ eventos: Array(201).fill({}) });
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    var demasiados = await request(app).post('/api/eventos/importar')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({ eventos: Array(201).fill({}) });
     expect(demasiados.statusCode).toBe(400);
     registrarCaso('/api/eventos/importar', 'eventos.length', 201, 'Máximo: 200', 400, demasiados.statusCode, 'Excede límite máximo');
   });
 
   test('eliminar evento rechaza id inválido', async function() {
-    var res = await request(app).delete('/api/eventos/abc');
+    prisma.usuario.findUnique.mockResolvedValueOnce({ gerenteGeneral: { rut: '12345678-5' }, personalOperaciones: null });
+    var res = await request(app).delete('/api/eventos/abc')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'));
     expect(res.statusCode).toBe(400);
     registrarCaso('/api/eventos/:id', 'DELETE id', 'abc', 'Entero positivo', 400, res.statusCode, 'ID inválido');
   });
