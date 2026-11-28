@@ -12,8 +12,8 @@ export default function CampanaAlertas() {
   const [error, setError] = useState('');
   const [actualizandoId, setActualizandoId] = useState(null);
 
-  const cargarAlertas = async () => {
-    setCargando(true);
+  const cargarAlertas = async (mostrarCarga = true) => {
+    if (mostrarCarga) setCargando(true);
     setError('');
 
     try {
@@ -22,12 +22,14 @@ export default function CampanaAlertas() {
     } catch (err) {
       setError(err.message || 'No se pudieron cargar las alertas.');
     } finally {
-      setCargando(false);
+      if (mostrarCarga) setCargando(false);
     }
   };
 
   useEffect(() => {
     cargarAlertas();
+    const intervalo = window.setInterval(() => cargarAlertas(false), 30000);
+    return () => window.clearInterval(intervalo);
   }, []);
 
   const marcarLeida = async (id) => {
@@ -144,7 +146,7 @@ export default function CampanaAlertas() {
             <p>Cargando alertas...</p>
           ) : alertas.length === 0 ? (
             <p style={{ color: '#64748b' }}>
-              No tienes alertas logísticas registradas.
+              No tienes notificaciones registradas.
             </p>
           ) : (
             alertas.map((alerta) => (
@@ -167,6 +169,7 @@ export default function CampanaAlertas() {
                 {alerta.planEspecifico && (
                   <small style={{ color: '#64748b' }}>
                     Evento: {formatearFecha(alerta.planEspecifico.fecha)}
+                    {alerta.planEspecifico.lugar ? ` · Lugar: ${alerta.planEspecifico.lugar}` : ''}
                   </small>
                 )}
 

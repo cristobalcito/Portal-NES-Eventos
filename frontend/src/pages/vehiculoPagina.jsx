@@ -357,21 +357,76 @@ const VehiculoPagina = () => {
       </div>
 
       {/* Alertas */}
-      {mensaje.texto && (
+      {mensaje.texto && mensaje.tipo === 'error' && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: '22px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 2000,
+            width: '90%',
+            maxWidth: '580px',
+            backgroundColor: '#dc2626',
+            color: '#ffffff',
+            padding: '15px 22px',
+            borderRadius: '16px',
+            border: '2px solid #991b1b',
+            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.35)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '14px',
+            fontSize: '15px',
+            fontWeight: '700',
+            lineHeight: '1.4'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '18px' }}>⚠️</span>
+            <span>{mensaje.texto}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMensaje({ tipo: '', texto: '' })}
+            aria-label="Cerrar alerta"
+            style={{
+              background: 'rgba(255, 255, 255, 0.2)',
+              border: 'none',
+              color: '#ffffff',
+              borderRadius: '9999px',
+              width: '28px',
+              height: '28px',
+              fontSize: '16px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {mensaje.texto && mensaje.tipo === 'exito' && (
         <div
           style={{
             padding: '12px 16px',
             marginBottom: '1.25rem',
             borderRadius: '10px',
-            backgroundColor: mensaje.tipo === 'error' ? '#fee2e2' : '#dcfce7',
-            color: mensaje.tipo === 'error' ? '#991b1b' : '#166534',
-            border: `1px solid ${mensaje.tipo === 'error' ? '#fecaca' : '#bbf7d0'}`,
+            backgroundColor: '#dcfce7',
+            color: '#166534',
+            border: '1px solid #bbf7d0',
             fontWeight: '500'
           }}
         >
           {mensaje.texto}
         </div>
       )}
+
+
+      
 
       {/* Tabla de vehículos */}
       {cargando ? (

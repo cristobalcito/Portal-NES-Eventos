@@ -12,6 +12,7 @@ import MantencionesPagina from './pages/MantencionesPagina.jsx';
 import EquiposArrendadosPagina from './pages/EquiposArrendadosPagina.jsx';
 import CampanaAlertas from './components/CampanaAlertas.jsx';
 import VehiculoPagina from './pages/vehiculoPagina.jsx';
+import { rutasRestringidasPersonalEventual } from './utilidades/permisosNavegacion.js';
 
 function App() {
     const [usuario, setUsuario] = useState(null);
@@ -106,6 +107,18 @@ function App() {
         'No especificado';
 
     const renderVistaCentral = () => {
+        if (
+            rolDetectado === 'PERSONAL_EVENTUAL' &&
+            rutasRestringidasPersonalEventual.has(seccionActual)
+        ) {
+            return (
+                <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                    <h2>Acceso Denegado</h2>
+                    <p>Esta sección no está disponible para el personal eventual.</p>
+                </div>
+            );
+        }
+
         switch (seccionActual) {
             case '/eventos':
                 return <GestionarEventos {...propsDeNavegacion} />;
@@ -177,7 +190,7 @@ function App() {
         <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#e2e8f0' }}>
             <Sidebar {...propsDeNavegacion} usuario={{ ...usuario, rol: rolDetectado, rut: rutDetectado }} />
             <main style={{ flex: 1, minWidth: 0 }}>
-                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES'].includes(rolDetectado) && (
+                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES', 'PERSONAL_EVENTUAL'].includes(rolDetectado) && (
                     <CampanaAlertas />
                 )}
 

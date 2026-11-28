@@ -60,6 +60,8 @@ model PersonalEventual {
   tallaDeRopa         String?
   notaFinal           Float?
   curriculum          CurriculumPersonal?
+  asignaciones        AsignacionPersonal[]
+  alertas             Alerta[]
 }
 
 model CurriculumPersonal {
@@ -127,6 +129,7 @@ model PlanEspecifico {
   equiposArrendados EquipoArrendado[]
   alertas           Alerta[]
   reservasVehiculos   ReservaVehiculo[]
+  asignaciones      AsignacionPersonal[]
 }
 
 model Horario {
@@ -154,6 +157,8 @@ model Alerta {
   contenido  String
   clienteRut String?
   cliente    Cliente? @relation(fields: [clienteRut], references: [rut])
+  personalEventualRut String?
+  personalEventual    PersonalEventual? @relation(fields: [personalEventualRut], references: [rut], onDelete: Cascade)
   planEspecificoId Int?
   planEspecifico   PlanEspecifico? @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
   tipo             String          @default("GENERAL")
@@ -249,4 +254,18 @@ model ReservaVehiculo {
 
   @@unique([vehiculoPatente, planEspecificoId])
   @@unique([vehiculoPatente, fechaReserva])
+}
+
+model AsignacionPersonal {
+  id               Int              @id @default(autoincrement())
+  personalRut      String
+  personal         PersonalEventual @relation(fields: [personalRut], references: [rut], onDelete: Cascade)
+  planEspecificoId Int
+  planEspecifico   PlanEspecifico   @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  rolAsignado      String           @default("Operativo")
+  fechaAsignacion  DateTime         @db.Date
+  creadoEn         DateTime         @default(now())
+
+  @@unique([personalRut, planEspecificoId])
+  @@unique([personalRut, fechaAsignacion])
 }

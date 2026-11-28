@@ -35,7 +35,15 @@ const parsearLicencias = (valor) => {
 
 const incluirFicha = {
   curriculum: { select: { rut: true } },
-  usuario: { select: { rut: true, nombre: true, email: true } }
+  usuario: { select: { rut: true, nombre: true, email: true } },
+  asignaciones: {
+    include: {
+      planEspecifico: {
+        select: { idPE: true, descripcion: true, fecha: true }
+      }
+    },
+    orderBy: { fechaAsignacion: 'asc' }
+  }
 };
 
 /**

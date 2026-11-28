@@ -1,5 +1,6 @@
 import React from 'react';
 import { obtenerEstiloBoton } from '../servicios/sidebarServicio.js';
+import { rutasRestringidasPersonalEventual } from '../utilidades/permisosNavegacion.js';
 
 export default function Sidebar({ rutaActiva = '/catalogo', alSeleccionar, usuario }) {
   const menuItems = [
@@ -19,6 +20,12 @@ export default function Sidebar({ rutaActiva = '/catalogo', alSeleccionar, usuar
   if (usuario?.rol === 'GERENTE_GENERAL') {
     menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios' });
   }
+
+  const menuVisible = menuItems.filter(
+    (item) =>
+      usuario?.rol !== 'PERSONAL_EVENTUAL' ||
+      !rutasRestringidasPersonalEventual.has(item.ruta)
+  );
 
   return (
     <aside style={{
@@ -58,7 +65,7 @@ export default function Sidebar({ rutaActiva = '/catalogo', alSeleccionar, usuar
 
       {/* Menú de navegación */}
       <nav style={{ marginTop: '16px', display: 'flex', flexDirection: 'column' }}>
-        {menuItems.map((item) => (
+        {menuVisible.map((item) => (
           <a
             key={item.nombre}
             href={item.ruta}

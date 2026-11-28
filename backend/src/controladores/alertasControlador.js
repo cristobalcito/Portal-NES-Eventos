@@ -1,12 +1,25 @@
 
 const prisma = require('../lib/prisma');
 
+const TIPO_ASIGNACION_PERSONAL = 'ASIGNACION_PERSONAL_';
+
 // GET /api/alertas
 const obtenerAlertas = async (req, res) => {
   try {
+    const usuario = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: { personalEventual: { select: { rut: true } } }
+    });
+    const esPersonalEventual = Boolean(usuario?.personalEventual);
+
     const alertas = await prisma.alerta.findMany({
       where: {
-        tipo: 'RECORDATORIO_LOGISTICO',
+        ...(esPersonalEventual
+          ? {
+              personalEventualRut: req.usuario.rut,
+              tipo: { startsWith: TIPO_ASIGNACION_PERSONAL }
+            }
+          : { tipo: 'RECORDATORIO_LOGISTICO' }),
         planEspecificoId: { not: null }
       },
       select: {
@@ -58,10 +71,21 @@ const marcarAlertaLeida = async (req, res) => {
       });
     }
 
+    const usuario = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: { personalEventual: { select: { rut: true } } }
+    });
+    const esPersonalEventual = Boolean(usuario?.personalEventual);
+
     const resultado = await prisma.alerta.updateMany({
       where: {
         idAL: id,
-        tipo: 'RECORDATORIO_LOGISTICO',
+        ...(esPersonalEventual
+          ? {
+              personalEventualRut: req.usuario.rut,
+              tipo: { startsWith: TIPO_ASIGNACION_PERSONAL }
+            }
+          : { tipo: 'RECORDATORIO_LOGISTICO' }),
         planEspecificoId: { not: null }
       },
       data: {

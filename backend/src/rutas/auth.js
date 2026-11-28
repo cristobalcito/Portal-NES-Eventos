@@ -11,6 +11,12 @@ router.post('/login', async function(req, res) {
   try {
     const usuario = await prisma.usuario.findUnique({
       where: { email },
+      include: {
+        gerenteGeneral: true,
+        personalOperaciones: true,
+        cliente: true,
+        personalEventual: true
+      }
     });
 
     if (!usuario) {
@@ -28,11 +34,21 @@ router.post('/login', async function(req, res) {
       { expiresIn: '8h' }
     );
 
+    const rol = usuario.gerenteGeneral
+      ? 'GERENTE_GENERAL'
+      : usuario.personalOperaciones
+        ? 'PERSONAL_OPERACIONES'
+        : usuario.cliente
+          ? 'CLIENTE'
+          : usuario.personalEventual
+            ? 'PERSONAL_EVENTUAL'
+            : 'USUARIO';
+
     const { password: _, ...usuarioSinPassword } = usuario;
 
     res.json({
       token,
-      usuario: usuarioSinPassword,
+      usuario: { ...usuarioSinPassword, rol },
     });
   } catch (error) {
     console.error('Error en login:', error);
