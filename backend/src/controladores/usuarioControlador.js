@@ -1,7 +1,9 @@
 var { PrismaClient } = require('@prisma/client');
 var prisma = new PrismaClient();
-var bcrypt = require('bcrypt'); // Asegurar importación para hash de contraseña
-var { normalizarRut } = require('../servicios/rutServicio'); // Importar normalizador
+var bcrypt = require('bcrypt');
+var { normalizarRut } = require('../servicios/rutServicio');
+
+const ROLES_INTERNOS_PERMITIDOS = ['JEFE_DE_OPERACIONES', 'PRODUCCION', 'COMERCIAL'];
 
 var obtenerUsuarios = async (req, res) => {
   try {
@@ -20,7 +22,9 @@ var obtenerUsuarios = async (req, res) => {
       if (usuario.gerenteGeneral && (!Array.isArray(usuario.gerenteGeneral) || usuario.gerenteGeneral.length > 0)) {
         rol = 'GERENTE_GENERAL';
       } else if (usuario.personalOperaciones && (!Array.isArray(usuario.personalOperaciones) || usuario.personalOperaciones.length > 0)) {
-        rol = 'PERSONAL_OPERACIONES';
+        // Si tiene uno de los 3 cargos en especialidad, devolvemos ese rol; si es antiguo, devolvemos PERSONAL_OPERACIONES
+        const esp = usuario.personalOperaciones.especialidad;
+        rol = ROLES_INTERNOS_PERMITIDOS.includes(esp) ? esp : 'PERSONAL_OPERACIONES';
       } else if (usuario.cliente && (!Array.isArray(usuario.cliente) || usuario.cliente.length > 0)) {
         rol = 'CLIENTE';
       } else if (usuario.personalEventual && (!Array.isArray(usuario.personalEventual) || usuario.personalEventual.length > 0)) {
@@ -52,7 +56,7 @@ var crearUsuario = async (req, res) => {
   try {
     var { rut, nombre, email, password, rol } = req.body;
 
-    // 1. Validar y normalizar el RUT al formato XXXXXXXX-X
+    // 1. Validar y normalizar el RUT
     var rutValido = normalizarRut(rut);
     if (!rutValido) {
       return res.status(400).json({
@@ -61,14 +65,22 @@ var crearUsuario = async (req, res) => {
       });
     }
 
-    if (!nombre || !email || !password || !rol) {
+    if (!nombre || !email || !password) {
       return res.status(400).json({
         exito: false,
         mensaje: 'Todos los campos son obligatorios.'
       });
     }
 
-    // 2. Verificar duplicados usando el RUT ya normalizado
+    // Validar obligatoriamente uno de los 3 roles requeridos
+    if (!rol || !ROLES_INTERNOS_PERMITIDOS.includes(rol)) {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'Debe seleccionar obligatoriamente uno de los roles permitidos: Jefe de Operaciones, Producción o Comercial.'
+      });
+    }
+
+    // 2. Verificar duplicados
     var usuarioExistente = await prisma.usuario.findFirst({
       where: {
         OR: [
@@ -85,10 +97,10 @@ var crearUsuario = async (req, res) => {
       });
     }
 
-    // 4. Encriptar contraseña
+    // 3. Encriptar contraseña
     var hashedPassword = await bcrypt.hash(password, 10);
 
-    // 3. Guardar en la base de datos con el RUT normalizado
+    // 4. Guardar en Usuario y vincular en PersonalOperaciones usando especialidad como rol
     var nuevoUsuario = await prisma.$transaction(async (tx) => {
       var usuario = await tx.usuario.create({
         data: {
@@ -99,28 +111,13 @@ var crearUsuario = async (req, res) => {
         }
       });
 
-      if (rol === 'GERENTE_GENERAL') {
-        await tx.gerenteGeneral.create({ data: { rut: rutValido } });
-      } else if (rol === 'PERSONAL_OPERACIONES') {
-        await tx.personalOperaciones.create({
-          data: { rut: rutValido, especialidad: 'Operaciones Generales', fono: '' }
-        });
-      } else if (rol === 'CLIENTE') {
-        await tx.cliente.create({ data: { rut: rutValido } });
-      } else if (rol === 'PERSONAL_EVENTUAL') {
-        await tx.personalEventual.create({
-          data: {
-            rut: rutValido,
-            rol: '',
-            disponibilidad: '',
-            fono: '',
-            experiencia: '',
-            evaluacionDesempeno: '',
-            datosDePago: '',
-            tallaDeRopa: ''
-          }
-        });
-      }
+      await tx.personalOperaciones.create({
+        data: {
+          rut: rutValido,
+          especialidad: rol,
+          fono: ''
+        }
+      });
 
       return usuario;
     });
@@ -166,7 +163,6 @@ var modificarUsuario = async (req, res) => {
       }
     }
 
-    // Si intenta cambiar a un nuevo RUT ya usado por otra cuenta
     if (nuevoRut && nuevoRut !== rut) {
       var rutOcupado = await prisma.usuario.findUnique({ where: { rut: nuevoRut } });
       if (rutOcupado) {
@@ -174,22 +170,28 @@ var modificarUsuario = async (req, res) => {
       }
     }
 
+    if (nuevoRol && !ROLES_INTERNOS_PERMITIDOS.includes(nuevoRol) && nuevoRol !== 'GERENTE_GENERAL') {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'El rol seleccionado no es válido.'
+      });
+    }
+
     var rutFinal = nuevoRut || rut;
     var rolFinal = 'SIN_ROL';
 
-    // Determinar rol actual si no se envió un nuevoRol
     if (usuarioExiste.gerenteGeneral) rolFinal = 'GERENTE_GENERAL';
-    else if (usuarioExiste.personalOperaciones) rolFinal = 'PERSONAL_OPERACIONES';
-    else if (usuarioExiste.cliente) rolFinal = 'CLIENTE';
+    else if (usuarioExiste.personalOperaciones) {
+      const esp = usuarioExiste.personalOperaciones.especialidad;
+      rolFinal = ROLES_INTERNOS_PERMITIDOS.includes(esp) ? esp : 'PERSONAL_OPERACIONES';
+    } else if (usuarioExiste.cliente) rolFinal = 'CLIENTE';
     else if (usuarioExiste.personalEventual) rolFinal = 'PERSONAL_EVENTUAL';
 
     if (nuevoRol) {
       rolFinal = nuevoRol;
     }
 
-    // Transacción para garantizar consistencia atómica
     await prisma.$transaction(async (tx) => {
-      // 1. Si se actualiza el rol o el RUT, eliminamos relaciones previas
       if (nuevoRol || (nuevoRut && nuevoRut !== rut)) {
         await tx.gerenteGeneral.deleteMany({ where: { rut: rut } });
         await tx.personalOperaciones.deleteMany({ where: { rut: rut } });
@@ -197,7 +199,6 @@ var modificarUsuario = async (req, res) => {
         await tx.personalEventual.deleteMany({ where: { rut: rut } });
       }
 
-      // 2. Preparar campos básicos a actualizar en Usuario
       var datosActualizar = {};
       if (nombre) datosActualizar.nombre = nombre;
       if (email) datosActualizar.email = email;
@@ -213,31 +214,15 @@ var modificarUsuario = async (req, res) => {
         });
       }
 
-      // 3. Recrear la relación de rol correspondiente con el rutFinal
       if (nuevoRol || (nuevoRut && nuevoRut !== rut)) {
         if (rolFinal === 'GERENTE_GENERAL') {
           await tx.gerenteGeneral.create({ data: { rut: rutFinal } });
-        } else if (rolFinal === 'PERSONAL_OPERACIONES') {
+        } else if (ROLES_INTERNOS_PERMITIDOS.includes(rolFinal)) {
           await tx.personalOperaciones.create({
             data: {
               rut: rutFinal,
-              especialidad: 'Operaciones Generales',
+              especialidad: rolFinal,
               fono: ''
-            }
-          });
-        } else if (rolFinal === 'CLIENTE') {
-          await tx.cliente.create({ data: { rut: rutFinal } });
-        } else if (rolFinal === 'PERSONAL_EVENTUAL') {
-          await tx.personalEventual.create({
-            data: {
-              rut: rutFinal,
-              rol: 'Por definir',
-              disponibilidad: 'Por definir',
-              fono: '',
-              experiencia: 'Sin registrar',
-              evaluacionDesempeno: 'Sin calificar',
-              datosDePago: 'Pendiente',
-              tallaDeRopa: 'Por definir'
             }
           });
         }
@@ -272,7 +257,6 @@ var eliminarUsuario = async (req, res) => {
       return res.status(404).json({ exito: false, mensaje: 'El usuario a eliminar no existe.' });
     }
 
-    // Eliminación en transacción borrando relaciones primero
     await prisma.$transaction([
       prisma.gerenteGeneral.deleteMany({ where: { rut: rut } }),
       prisma.personalOperaciones.deleteMany({ where: { rut: rut } }),
