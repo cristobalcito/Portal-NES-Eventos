@@ -55,6 +55,48 @@ const obtenerPersonal = async (req, res) => {
   }
 };
 
+// GET /api/personal/mis-trabajos
+const obtenerMisTrabajos = async (req, res) => {
+  try {
+    const personal = await prisma.personalEventual.findUnique({
+      where: { rut: req.usuario.rut },
+      select: {
+        evaluacionDesempeno: true,
+        asignaciones: {
+          select: {
+            id: true,
+            rolAsignado: true,
+            descripcionTrabajo: true,
+            sueldoAsignado: true,
+            fechaAsignacion: true,
+            planEspecifico: {
+              select: {
+                idPE: true,
+                descripcion: true,
+                fecha: true,
+                lugar: true
+              }
+            }
+          },
+          orderBy: { fechaAsignacion: 'asc' }
+        }
+      }
+    });
+
+    if (!personal) {
+      return res.status(404).json({ mensaje: 'No se encontró el perfil de personal eventual.' });
+    }
+
+    return res.status(200).json({
+      evaluacionDesempeno: personal.evaluacionDesempeno,
+      trabajos: personal.asignaciones
+    });
+  } catch (error) {
+    console.error('Error al obtener los trabajos del personal eventual:', error);
+    return res.status(500).json({ mensaje: 'No se pudieron obtener tus trabajos asignados.' });
+  }
+};
+
 // POST /api/personal
 const crearPersonal = async (req, res) => {
   try {
@@ -111,6 +153,31 @@ const asignarPersonalAEvento = async (req, res) => {
 
     if (!rut || !idPE) {
       return res.status(400).json({ error: 'El RUT del trabajador y el ID del evento son obligatorios' });
+    }
+
+    const descripcionRecibida = req.body.descripcionTrabajo;
+    if (descripcionRecibida != null && typeof descripcionRecibida !== 'string') {
+      return res.status(400).json({ error: 'La descripción del trabajo debe ser texto.' });
+    }
+
+    const descripcionTrabajo =
+      typeof descripcionRecibida === 'string' ? descripcionRecibida.trim() : '';
+    if (descripcionTrabajo.length > 1000) {
+      return res.status(400).json({
+        error: 'La descripción del trabajo no puede superar los 1000 caracteres.'
+      });
+    }
+
+    const valorSueldo = req.body.sueldoAsignado;
+    const sueldoAsignado =
+      valorSueldo === undefined || valorSueldo === null || valorSueldo === ''
+        ? null
+        : Number(valorSueldo);
+
+    if (sueldoAsignado !== null && (!Number.isSafeInteger(sueldoAsignado) || sueldoAsignado <= 0)) {
+      return res.status(400).json({
+        error: 'El sueldo asignado debe ser un monto entero mayor a 0 o dejarse vacío.'
+      });
     }
 
     const idEventoNum = Number(idPE);
@@ -186,6 +253,8 @@ const asignarPersonalAEvento = async (req, res) => {
           personalRut: rutLimpio,
           planEspecificoId: idEventoNum,
           rolAsignado: rolFinal,
+          descripcionTrabajo: descripcionTrabajo || null,
+          sueldoAsignado,
           fechaAsignacion: new Date(`${diaEvento}T00:00:00.000Z`)
         }
       });
@@ -245,6 +314,7 @@ const asignarPersonalAEvento = async (req, res) => {
 
 module.exports = {
   obtenerPersonal,
+  obtenerMisTrabajos,
   crearPersonal,
   asignarPersonalAEvento
 };

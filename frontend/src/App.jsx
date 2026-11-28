@@ -12,6 +12,7 @@ import MantencionesPagina from './pages/MantencionesPagina.jsx';
 import EquiposArrendadosPagina from './pages/EquiposArrendadosPagina.jsx';
 import CampanaAlertas from './components/CampanaAlertas.jsx';
 import VehiculoPagina from './pages/vehiculoPagina.jsx';
+import MisTrabajosPagina from './pages/MisTrabajosPagina.jsx';
 import { rutasRestringidasPersonalEventual } from './utilidades/permisosNavegacion.js';
 
 function App() {
@@ -131,6 +132,16 @@ function App() {
                 );
             case '/personal':
                 return <PersonalPagina {...propsDeNavegacion} />;
+            case '/mis-trabajos':
+                if (rolDetectado !== 'PERSONAL_EVENTUAL') {
+                    return (
+                        <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                            <h2>Acceso Denegado</h2>
+                            <p>Esta sección está reservada exclusivamente para el personal eventual.</p>
+                        </div>
+                    );
+                }
+                return <MisTrabajosPagina {...propsDeNavegacion} />;
             case '/inventario':
                 return <InventarioPage {...propsDeNavegacion} />;
             case '/vehiculos':

@@ -263,6 +263,8 @@ model AsignacionPersonal {
   planEspecificoId Int
   planEspecifico   PlanEspecifico   @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
   rolAsignado      String           @default("Operativo")
+  descripcionTrabajo String?
+  sueldoAsignado   Int?
   fechaAsignacion  DateTime         @db.Date
   creadoEn         DateTime         @default(now())
 

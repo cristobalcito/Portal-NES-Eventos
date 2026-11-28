@@ -17,6 +17,8 @@ export default function PersonalPagina() {
   const [mostrarModalAsignar, setMostrarModalAsignar] = useState(false);
   const [eventoSeleccionadoId, setEventoSeleccionadoId] = useState('');
   const [rolAsignadoInput, setRolAsignadoInput] = useState('Operativo');
+  const [descripcionTrabajoInput, setDescripcionTrabajoInput] = useState('');
+  const [sueldoAsignadoInput, setSueldoAsignadoInput] = useState('');
   const [guardandoAsignacion, setGuardandoAsignacion] = useState(false);
   const [mensajeExito, setMensajeExito] = useState('');
   const [alertaFlotante, setAlertaFlotante] = useState('');
@@ -227,6 +229,8 @@ export default function PersonalPagina() {
     setAlertaFlotante('');
     setPersonalSeleccionado(p);
     setRolAsignadoInput(p.rol || 'Operativo');
+    setDescripcionTrabajoInput('');
+    setSueldoAsignadoInput('');
     setEventoSeleccionadoId('');
     setMostrarModalAsignar(true);
   };
@@ -380,7 +384,9 @@ export default function PersonalPagina() {
         body: JSON.stringify({
           rut: rutTrabajador,
           idPE: eventoSeleccionadoId,
-          rolAsignado: rolAsignadoInput
+          rolAsignado: rolAsignadoInput,
+          descripcionTrabajo: descripcionTrabajoInput,
+          sueldoAsignado: sueldoAsignadoInput || null
         })
       });
 
@@ -1331,6 +1337,38 @@ export default function PersonalPagina() {
                   style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1px solid #ccc', boxSizing: 'border-box' }}
                   required
                 />
+              </div>
+
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+                  Tareas (opcional):
+                </label>
+                <textarea
+                  value={descripcionTrabajoInput}
+                  onChange={(e) => setDescripcionTrabajoInput(e.target.value)}
+                  placeholder="Describe brevemente las tareas del trabajador"
+                  rows={3}
+                  maxLength={1000}
+                  style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1px solid #ccc', boxSizing: 'border-box', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '15px' }}>
+                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+                  Sueldo por este evento (opcional):
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={sueldoAsignadoInput}
+                  onChange={(e) => setSueldoAsignadoInput(e.target.value)}
+                  placeholder="Sueldo por definir"
+                  style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                />
+                <small style={{ display: 'block', marginTop: '5px', color: '#666' }}>
+                  Si lo dejas vacío, aparecerá como sueldo por definir.
+                </small>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

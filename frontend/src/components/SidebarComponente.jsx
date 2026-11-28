@@ -16,6 +16,10 @@ export default function Sidebar({ rutaActiva = '/catalogo', alSeleccionar, usuar
 
   ];
 
+  if (usuario?.rol === 'PERSONAL_EVENTUAL') {
+    menuItems.splice(1, 0, { nombre: 'Mis trabajos', ruta: '/mis-trabajos' });
+  }
+
   // Si el usuario logueado es GERENTE_GENERAL, agregamos la opción exclusiva
   if (usuario?.rol === 'GERENTE_GENERAL') {
     menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios' });
