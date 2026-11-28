@@ -7,9 +7,15 @@ import {
 } from '../servicios/usuarioServicio';
 
 const ROLES_DISPONIBLES = [
-  { clave: 'JEFE_DE_OPERACIONES', etiqueta: 'Jefe de Operaciones' },
-  { clave: 'PRODUCCION', etiqueta: 'Producción' },
-  { clave: 'COMERCIAL', etiqueta: 'Comercial' }
+  { clave: 'GERENTE_GENERAL', etiqueta: 'Gerente General' },
+  { clave: 'PERSONAL_OPERACIONES', etiqueta: 'Personal de Operaciones' },
+  { clave: 'CLIENTE', etiqueta: 'Cliente' },
+  { clave: 'PERSONAL_EVENTUAL', etiqueta: 'Personal Eventual' }
+];
+const ESPECIALIDADES_OPERACIONES = [
+  { clave: 'jefe', etiqueta: 'Jefe' },
+  { clave: 'produccion', etiqueta: 'Producción' },
+  { clave: 'comercial', etiqueta: 'Comercial' }
 ];
 
 const GestionUsuarios = () => {
@@ -26,7 +32,9 @@ const GestionUsuarios = () => {
     nombre: '',
     email: '',
     password: '',
-    rol: ''
+    rol: '',
+    especialidad: '',
+    fono: ''
   });
 
   const cargarListaUsuarios = async () => {
@@ -71,7 +79,9 @@ const GestionUsuarios = () => {
       nombre: '',
       email: '',
       password: '',
-      rol: ''
+      rol: '',
+      especialidad: '',
+      fono: ''
     });
     setModoEdicion(false);
     setRutEditar(null);
@@ -81,13 +91,21 @@ const GestionUsuarios = () => {
     e.preventDefault();
     setMensaje({ tipo: '', texto: '' });
 
-    // Doble validación de seguridad en frontend
     const rolesValidos = ROLES_DISPONIBLES.map((r) => r.clave);
     if (!formulario.rol || !rolesValidos.includes(formulario.rol)) {
       setMensaje({
         tipo: 'error',
-        texto: 'Debe seleccionar obligatoriamente un rol: Jefe de Operaciones, Producción o Comercial.'
+        texto: 'Debe seleccionar un tipo de usuario válido.'
       });
+      return;
+    }
+    if (formulario.rol === 'PERSONAL_OPERACIONES' &&
+        !ESPECIALIDADES_OPERACIONES.some((opcion) => opcion.clave === formulario.especialidad)) {
+      setMensaje({ tipo: 'error', texto: 'Debe seleccionar una especialidad para Personal de Operaciones.' });
+      return;
+    }
+    if (formulario.rol === 'CLIENTE' && !formulario.fono.trim()) {
+      setMensaje({ tipo: 'error', texto: 'Debe ingresar un teléfono para el cliente.' });
       return;
     }
 
@@ -97,7 +115,9 @@ const GestionUsuarios = () => {
           nombre: formulario.nombre,
           email: formulario.email,
           nuevoRut: formulario.rut,
-          nuevoRol: formulario.rol
+          nuevoRol: formulario.rol,
+          especialidad: formulario.especialidad,
+          fono: formulario.fono
         };
         if (formulario.password) {
           datosActualizar.password = formulario.password;
@@ -138,7 +158,9 @@ const GestionUsuarios = () => {
       nombre: usuario.nombre,
       email: usuario.email,
       password: '',
-      rol: usuario.rol
+      rol: usuario.rol,
+      especialidad: usuario.especialidad || '',
+      fono: usuario.cliente?.fono || ''
     });
   };
 
@@ -163,10 +185,10 @@ const GestionUsuarios = () => {
 
   const obtenerEtiquetaRol = (claveRol) => {
     const encontrado = ROLES_DISPONIBLES.find((r) => r.clave === claveRol);
-    if (encontrado) return encontrado.etiqueta;
-    if (claveRol === 'GERENTE_GENERAL') return 'Gerente General';
-    return claveRol;
+    return encontrado?.etiqueta || claveRol;
   };
+  const obtenerEtiquetaEspecialidad = (especialidad) =>
+    ESPECIALIDADES_OPERACIONES.find((opcion) => opcion.clave === especialidad)?.etiqueta || especialidad;
 
   return (
     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
@@ -293,6 +315,41 @@ const GestionUsuarios = () => {
                   ))}
                 </select>
               </div>
+
+              {formulario.rol === 'PERSONAL_OPERACIONES' && (
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '5px' }}>Especialidad:</label>
+                  <select
+                    name="especialidad"
+                    value={formulario.especialidad}
+                    onChange={handleChange}
+                    required
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                  >
+                    <option value="" disabled>-- Seleccione una especialidad --</option>
+                    {ESPECIALIDADES_OPERACIONES.map((opcion) => (
+                      <option key={opcion.clave} value={opcion.clave}>
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {formulario.rol === 'CLIENTE' && (
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '5px' }}>Teléfono del cliente:</label>
+                  <input
+                    type="tel"
+                    name="fono"
+                    value={formulario.fono}
+                    onChange={handleChange}
+                    required
+                    placeholder="Teléfono de contacto"
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                  />
+                </div>
+              )}
             </div>
 
             <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
@@ -374,6 +431,8 @@ const GestionUsuarios = () => {
                             color: u.rol === 'GERENTE_GENERAL' ? '#155724' : '#333333'
                           }}>
                             {obtenerEtiquetaRol(u.rol)}
+                            {u.rol === 'PERSONAL_OPERACIONES' && u.especialidad &&
+                              ` - ${obtenerEtiquetaEspecialidad(u.especialidad)}`}
                           </span>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
