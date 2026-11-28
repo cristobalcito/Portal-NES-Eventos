@@ -7,19 +7,18 @@ import {
 } from '../servicios/usuarioServicio';
 
 const ROLES_DISPONIBLES = [
-  { clave: 'GERENTE_GENERAL', etiqueta: 'Gerente General' },
-  { clave: 'PERSONAL_OPERACIONES', etiqueta: 'Personal Operaciones' },
-  { clave: 'CLIENTE', etiqueta: 'Cliente' },
-  { clave: 'PERSONAL_EVENTUAL', etiqueta: 'Personal Eventual' }
+  { clave: 'JEFE_DE_OPERACIONES', etiqueta: 'Jefe de Operaciones' },
+  { clave: 'PRODUCCION', etiqueta: 'Producción' },
+  { clave: 'COMERCIAL', etiqueta: 'Comercial' }
 ];
 
 const GestionUsuarios = () => {
   const [usuarios, setUsuarios] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [esGerente, setEsGerente] = useState(true); // Se valida dinámicamente con la BD
+  const [esGerente, setEsGerente] = useState(true);
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
 
-  // Estado del formulario
+  // Estado del formulario (rol vacío por defecto para obligar selección)
   const [modoEdicion, setModoEdicion] = useState(false);
   const [rutEditar, setRutEditar] = useState(null);
   const [formulario, setFormulario] = useState({
@@ -27,7 +26,7 @@ const GestionUsuarios = () => {
     nombre: '',
     email: '',
     password: '',
-    rol: 'PERSONAL_OPERACIONES'
+    rol: ''
   });
 
   const cargarListaUsuarios = async () => {
@@ -36,15 +35,14 @@ const GestionUsuarios = () => {
       const res = await obtenerUsuarios();
       if (res.exito) {
         setUsuarios(res.datos);
-        setEsGerente(true); // La base de datos confirmó el rol de Gerente General
+        setEsGerente(true);
       }
     } catch (err) {
       const mensajeError = err.response?.data?.mensaje || 'Error al cargar los usuarios.';
-      
-      // Si el middleware del backend rechaza la petición con 403/401, bloqueamos la vista
+
       if (
-        err.response?.status === 403 || 
-        err.response?.status === 401 || 
+        err.response?.status === 403 ||
+        err.response?.status === 401 ||
         mensajeError.includes('Acceso denegado')
       ) {
         setEsGerente(false);
@@ -73,7 +71,7 @@ const GestionUsuarios = () => {
       nombre: '',
       email: '',
       password: '',
-      rol: 'PERSONAL_OPERACIONES'
+      rol: ''
     });
     setModoEdicion(false);
     setRutEditar(null);
@@ -82,6 +80,16 @@ const GestionUsuarios = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMensaje({ tipo: '', texto: '' });
+
+    // Doble validación de seguridad en frontend
+    const rolesValidos = ROLES_DISPONIBLES.map((r) => r.clave);
+    if (!formulario.rol || !rolesValidos.includes(formulario.rol)) {
+      setMensaje({
+        tipo: 'error',
+        texto: 'Debe seleccionar obligatoriamente un rol: Jefe de Operaciones, Producción o Comercial.'
+      });
+      return;
+    }
 
     try {
       if (modoEdicion) {
@@ -153,6 +161,13 @@ const GestionUsuarios = () => {
     }
   };
 
+  const obtenerEtiquetaRol = (claveRol) => {
+    const encontrado = ROLES_DISPONIBLES.find((r) => r.clave === claveRol);
+    if (encontrado) return encontrado.etiqueta;
+    if (claveRol === 'GERENTE_GENERAL') return 'Gerente General';
+    return claveRol;
+  };
+
   return (
     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
       <h2>Gestión de Cuentas y Usuarios</h2>
@@ -160,7 +175,6 @@ const GestionUsuarios = () => {
         <em>Panel exclusivo de administración para Gerente General</em>
       </p>
 
-      {/* Si la Base de Datos responde con Acceso Denegado */}
       {!esGerente ? (
         <div style={{
           padding: '16px 20px',
@@ -174,7 +188,6 @@ const GestionUsuarios = () => {
           Acceso denegado. Solamente el Gerente General tiene autorización para esta acción.
         </div>
       ) : (
-        /* Vista autorizada por la Base de Datos */
         <>
           {mensaje.texto && (
             <div style={{
@@ -269,8 +282,10 @@ const GestionUsuarios = () => {
                   name="rol"
                   value={formulario.rol}
                   onChange={handleChange}
+                  required
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
                 >
+                  <option value="" disabled>-- Seleccione un rol obligatorio --</option>
                   {ROLES_DISPONIBLES.map((r) => (
                     <option key={r.clave} value={r.clave}>
                       {r.etiqueta}
@@ -358,7 +373,7 @@ const GestionUsuarios = () => {
                             backgroundColor: u.rol === 'GERENTE_GENERAL' ? '#d4edda' : '#e2e8f0',
                             color: u.rol === 'GERENTE_GENERAL' ? '#155724' : '#333333'
                           }}>
-                            {u.rol}
+                            {obtenerEtiquetaRol(u.rol)}
                           </span>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
