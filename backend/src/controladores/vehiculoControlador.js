@@ -1,5 +1,9 @@
 var prisma = require('../lib/prisma');
 var { normalizarPatente } = require('../servicios/patenteServicio');
+var {
+  MAX_VEHICULOS_SIN_COSTO,
+  COSTO_VEHICULO_ADICIONAL
+} = require('../servicios/vehiculoConstantes');
 
 var LICENCIAS_VALIDAS = [
   'Clase B',
@@ -9,10 +13,6 @@ var LICENCIAS_VALIDAS = [
   'Clase A5',
   'Clase D'
 ];
-
-// Regla de negocio: hasta 4 vehículos por evento sin costo adicional
-var MAX_VEHICULOS_SIN_COSTO = 4;
-var COSTO_VEHICULO_ADICIONAL = 50000;
 
 var obtenerDiaLocalChile = (fecha) => {
   return new Intl.DateTimeFormat('en-CA', {

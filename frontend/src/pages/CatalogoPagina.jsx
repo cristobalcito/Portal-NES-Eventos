@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TarjetaPlanComponente from '../components/tarjetaPlanComponente.jsx';
 import VentanaEmergenteCatalogoComponente from '../components/ventanaEmergenteCatalogoComponente.jsx';
+import ConfirmacionPagina from '../components/ConfirmacionPagina';
+import NotificacionPagina from '../components/NotificacionPagina';
 
 import {
   obtenerPlanesBaseServicio,
@@ -16,6 +18,9 @@ export default function CatalogoPagina() {
   
   const [modalAbierto, setModalAbierto] = useState(false);
   const [planAEditar, setPlanAEditar] = useState(null);
+  const [planAEliminar, setPlanAEliminar] = useState(null);
+  const [procesandoEliminacion, setProcesandoEliminacion] = useState(false);
+  const [mensajeOperacion, setMensajeOperacion] = useState({ tipo: '', texto: '' });
 
   // Referencia a la caja deslizante de planes
   const contenedorCarruselRef = useRef(null);
@@ -103,17 +108,29 @@ export default function CatalogoPagina() {
     }
   };
 
-  const manejarEliminar = async (plan) => {
-    const idPlan = plan.idPL || plan.id;
-    if (!window.confirm(`¿Estás seguro de eliminar el Plan Base #${idPlan}?`)) return;
+  const manejarEliminar = (plan) => {
+    setMensajeOperacion({ tipo: '', texto: '' });
+    setPlanAEliminar(plan);
+  };
 
+  const confirmarEliminarPlan = async () => {
+    if (!planAEliminar || procesandoEliminacion) return;
+    const idPlan = planAEliminar.idPL || planAEliminar.id;
+    setProcesandoEliminacion(true);
     try {
       await eliminarPlanBaseServicio(idPlan);
       setPlanes((planesPrevios) =>
         planesPrevios.filter((p) => (p.idPL || p.id) !== idPlan)
       );
+      setMensajeOperacion({ tipo: 'exito', texto: `Plan Base #${idPlan} eliminado.` });
     } catch (err) {
-      alert(err.message || 'No se pudo eliminar el plan base.');
+      setMensajeOperacion({
+        tipo: 'error',
+        texto: err.message || 'No se pudo eliminar el plan base.'
+      });
+    } finally {
+      setPlanAEliminar(null);
+      setProcesandoEliminacion(false);
     }
   };
 
@@ -160,6 +177,14 @@ export default function CatalogoPagina() {
           </span>
         </div>
         
+        <div style={{ width: '100%', maxWidth: '1200px' }}>
+          <NotificacionPagina
+            mensaje={mensajeOperacion.texto}
+            tipo={mensajeOperacion.tipo}
+            onCerrar={() => setMensajeOperacion({ tipo: '', texto: '' })}
+          />
+        </div>
+
         {esGerenteGeneral && (
           <button
             onClick={abrirModalCrear}
@@ -347,6 +372,15 @@ export default function CatalogoPagina() {
           setPlanAEditar(null);
         }}
         alGuardar={manejarGuardar}
+      />
+      <ConfirmacionPagina
+        isOpen={Boolean(planAEliminar)}
+        titulo="Eliminar plan base"
+        mensaje={`¿Estás seguro de eliminar el Plan Base #${planAEliminar?.idPL || planAEliminar?.id}?`}
+        textoConfirmar="Eliminar plan"
+        cargando={procesandoEliminacion}
+        onConfirmar={confirmarEliminarPlan}
+        onCancelar={() => setPlanAEliminar(null)}
       />
     </main>
   );

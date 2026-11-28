@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ConfirmacionPagina from '../components/ConfirmacionPagina';
 import {
   obtenerUsuarios,
   crearUsuario,
@@ -18,6 +19,8 @@ const GestionUsuarios = () => {
   const [cargando, setCargando] = useState(true);
   const [esGerente, setEsGerente] = useState(true); // Se valida dinámicamente con la BD
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+  const [usuarioAEliminar, setUsuarioAEliminar] = useState(null);
+  const [eliminandoUsuario, setEliminandoUsuario] = useState(false);
 
   // Estado del formulario
   const [modoEdicion, setModoEdicion] = useState(false);
@@ -134,22 +137,30 @@ const GestionUsuarios = () => {
     });
   };
 
-  const handleEliminar = async (rut) => {
-    if (!window.confirm(`¿Está seguro de eliminar al usuario con RUT: ${rut}?`)) {
-      return;
-    }
+  const handleEliminar = (rut) => {
+    setMensaje({ tipo: '', texto: '' });
+    setUsuarioAEliminar(rut);
+  };
 
+  const confirmarEliminarUsuario = async () => {
+    if (!usuarioAEliminar || eliminandoUsuario) return;
+    setEliminandoUsuario(true);
     try {
-      const res = await eliminarUsuario(rut);
+      const res = await eliminarUsuario(usuarioAEliminar);
       if (res.exito) {
         setMensaje({ tipo: 'exito', texto: 'Usuario eliminado correctamente.' });
         cargarListaUsuarios();
+      } else {
+        throw new Error(res.mensaje || 'Error al eliminar usuario.');
       }
     } catch (err) {
       setMensaje({
         tipo: 'error',
-        texto: err.response?.data?.mensaje || 'Error al eliminar usuario.'
+        texto: err.response?.data?.mensaje || err.message || 'Error al eliminar usuario.'
       });
+    } finally {
+      setUsuarioAEliminar(null);
+      setEliminandoUsuario(false);
     }
   };
 
@@ -400,6 +411,15 @@ const GestionUsuarios = () => {
           )}
         </>
       )}
+      <ConfirmacionPagina
+        isOpen={Boolean(usuarioAEliminar)}
+        titulo="Eliminar usuario"
+        mensaje={`¿Está seguro de eliminar al usuario con RUT: ${usuarioAEliminar}?`}
+        textoConfirmar="Eliminar usuario"
+        cargando={eliminandoUsuario}
+        onConfirmar={confirmarEliminarUsuario}
+        onCancelar={() => setUsuarioAEliminar(null)}
+      />
     </div>
   );
 };

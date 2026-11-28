@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ConfirmacionPagina from '../components/ConfirmacionPagina';
 import {
   BASE_URL,
   verificarPermisoGerente,
@@ -26,6 +27,8 @@ const VehiculoPagina = () => {
   const [cargando, setCargando] = useState(true);
   const [esGerente, setEsGerente] = useState(false);
   const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+  const [confirmacionPendiente, setConfirmacionPendiente] = useState(null);
+  const [ejecutandoConfirmacion, setEjecutandoConfirmacion] = useState(false);
 
   // Estados modal Crear / Editar vehículo
   const [mostrarModal, setMostrarModal] = useState(false);
@@ -82,6 +85,24 @@ const VehiculoPagina = () => {
   useEffect(() => {
     cargarDatos();
   }, []);
+
+  const ejecutarConfirmacion = async () => {
+    if (!confirmacionPendiente || ejecutandoConfirmacion) return;
+    setEjecutandoConfirmacion(true);
+    setMensaje({ tipo: '', texto: '' });
+    try {
+      await confirmacionPendiente.alConfirmar();
+      setConfirmacionPendiente(null);
+    } catch (error) {
+      setMensaje({
+        tipo: 'error',
+        texto: error.response?.data?.mensaje || error.message || 'No se pudo completar la acción.'
+      });
+      setConfirmacionPendiente(null);
+    } finally {
+      setEjecutandoConfirmacion(false);
+    }
+  };
 
   const formatearFecha = (fechaIso) => {
     if (!fechaIso) return '';
@@ -157,46 +178,37 @@ const VehiculoPagina = () => {
     }
   };
 
-  const handleEliminar = async (patente) => {
-    if (!window.confirm(`¿Estás seguro de eliminar el vehículo patente ${patente}?`)) {
-      return;
-    }
-
-    try {
-      const res = await eliminarVehiculo(patente);
-      if (res.exito) {
+  const handleEliminar = (patente) => {
+    setConfirmacionPendiente({
+      titulo: 'Eliminar vehículo',
+      mensaje: `¿Estás seguro de eliminar el vehículo con patente ${patente}?`,
+      textoConfirmar: 'Eliminar vehículo',
+      alConfirmar: async () => {
+        const res = await eliminarVehiculo(patente);
+        if (!res.exito) throw new Error(res.mensaje || 'Error al eliminar el vehículo.');
         setMensaje({ tipo: 'exito', texto: 'Vehículo eliminado correctamente.' });
-        cargarDatos();
+        await cargarDatos();
       }
-    } catch (error) {
-      setMensaje({
-        tipo: 'error',
-        texto: error.response?.data?.mensaje || 'Error al eliminar el vehículo.'
-      });
-    }
+    });
   };
 
   // --- Mantención de Vehículo ---
-  const handleToggleMantencion = async (vehiculo) => {
-    const accionTexto = vehiculo.enMantencion
-      ? `¿Finalizar la mantención del vehículo ${vehiculo.patente} y habilitarlo para reservas?`
-      : `¿Enviar el vehículo ${vehiculo.patente} a mantención? Mientras esté en mantención no se podrá reservar.`;
-
-    if (!window.confirm(accionTexto)) return;
-
-    setMensaje({ tipo: '', texto: '' });
-    try {
-      const res = await cambiarMantencionVehiculo(vehiculo.patente, !vehiculo.enMantencion);
-      if (res.exito) {
+  const handleToggleMantencion = (vehiculo) => {
+    const finalizandoMantencion = vehiculo.enMantencion;
+    setConfirmacionPendiente({
+      titulo: finalizandoMantencion ? 'Finalizar mantención' : 'Enviar a mantención',
+      mensaje: finalizandoMantencion
+        ? `¿Finalizar la mantención del vehículo ${vehiculo.patente} y habilitarlo para reservas?`
+        : `¿Enviar el vehículo ${vehiculo.patente} a mantención? Mientras esté en mantención no se podrá reservar.`,
+      textoConfirmar: finalizandoMantencion ? 'Finalizar mantención' : 'Enviar a mantención',
+      variante: finalizandoMantencion ? 'success' : 'danger',
+      alConfirmar: async () => {
+        const res = await cambiarMantencionVehiculo(vehiculo.patente, !finalizandoMantencion);
+        if (!res.exito) throw new Error(res.mensaje || 'No se pudo cambiar el estado de mantención.');
         setMensaje({ tipo: 'exito', texto: res.mensaje });
-        cargarDatos();
+        await cargarDatos();
       }
-    } catch (error) {
-      setMensaje({
-        tipo: 'error',
-        texto: error.response?.data?.mensaje || 'No se pudo cambiar el estado de mantención.'
-      });
-    }
+    });
   };
 
   // --- Modal Reservar Vehículo ---
@@ -293,27 +305,18 @@ const VehiculoPagina = () => {
     }
   };
 
-  const handleLiberarReserva = async (reserva) => {
-    if (
-      !window.confirm(
-        `¿Liberar la reserva del evento #${reserva.planEspecifico?.idPE} ("${reserva.planEspecifico?.descripcion}") asignada a ${reserva.conductor?.nombre}?`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await cancelarReservaVehiculo(reserva.id);
-      if (res.exito) {
+  const handleLiberarReserva = (reserva) => {
+    setConfirmacionPendiente({
+      titulo: 'Liberar reserva del vehículo',
+      mensaje: `¿Liberar la reserva del evento #${reserva.planEspecifico?.idPE} ("${reserva.planEspecifico?.descripcion}") asignada a ${reserva.conductor?.nombre}? También se eliminará la asignación de ese trabajador al evento.`,
+      textoConfirmar: 'Liberar reserva',
+      alConfirmar: async () => {
+        const res = await cancelarReservaVehiculo(reserva.id);
+        if (!res.exito) throw new Error(res.mensaje || 'Error al liberar la reserva.');
         setMensaje({ tipo: 'exito', texto: res.mensaje || 'Reserva liberada correctamente.' });
-        cargarDatos();
+        await cargarDatos();
       }
-    } catch (error) {
-      setMensaje({
-        tipo: 'error',
-        texto: error.response?.data?.mensaje || 'Error al liberar la reserva.'
-      });
-    }
+    });
   };
 
   const btnPillBase = {
@@ -971,6 +974,16 @@ const VehiculoPagina = () => {
           </div>
         </div>
       )}
+      <ConfirmacionPagina
+        isOpen={Boolean(confirmacionPendiente)}
+        titulo={confirmacionPendiente?.titulo}
+        mensaje={confirmacionPendiente?.mensaje}
+        textoConfirmar={confirmacionPendiente?.textoConfirmar}
+        variante={confirmacionPendiente?.variante}
+        cargando={ejecutandoConfirmacion}
+        onConfirmar={ejecutarConfirmacion}
+        onCancelar={() => setConfirmacionPendiente(null)}
+      />
     </div>
   );
 };

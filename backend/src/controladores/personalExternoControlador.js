@@ -39,7 +39,7 @@ const incluirFicha = {
   asignaciones: {
     include: {
       planEspecifico: {
-        select: { idPE: true, descripcion: true, fecha: true }
+        select: { idPE: true, descripcion: true, fecha: true, lugar: true }
       }
     },
     orderBy: { fechaAsignacion: 'asc' }
@@ -59,6 +59,7 @@ var registrarPersonal = async function(req, res) {
       licencias,
       fono,
       experiencia,
+      evaluacionDesempeno,
       datosDePago,
       tallaDeRopa,
       eliminarCurriculum
@@ -79,11 +80,26 @@ var registrarPersonal = async function(req, res) {
       });
     }
 
+    const evaluacionesValidas = ['Deficiente', 'Regular', 'Bueno', 'Muy bueno', 'Sin calificar'];
+    const evaluacionNormalizada = evaluacionDesempeno === 'No calificada'
+      ? 'Sin calificar'
+      : evaluacionDesempeno;
+    if (
+      evaluacionNormalizada !== undefined &&
+      !evaluacionesValidas.includes(evaluacionNormalizada)
+    ) {
+      return res.status(400).json({
+        success: false,
+        mensaje: 'La evaluación de desempeño no es válida.'
+      });
+    }
+
     const datosActualizar = {
       rol,
       disponibilidad,
       fono,
       experiencia,
+      evaluacionDesempeno: evaluacionNormalizada,
       datosDePago,
       tallaDeRopa
     };

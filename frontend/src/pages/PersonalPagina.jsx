@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { mostrarPago } from '../components/datosTransferencia';
+import ConfirmacionPagina from '../components/ConfirmacionPagina';
 import ModalPersonalEventual from '../components/ModalPersonalEventual';
 import ModalWebpayComponente from '../components/modalWebpayComponente.jsx';
 import { obtenerCurriculumServicio } from '../servicios/personalExternoServicio.js';
@@ -12,6 +13,8 @@ export default function PersonalPagina() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [mostrarModal, setMostrarModal] = useState(false);
+  const [personalAEliminar, setPersonalAEliminar] = useState(null);
+  const [eliminandoPersonal, setEliminandoPersonal] = useState(false);
 
   // Estados modal asignacion
   const [mostrarModalAsignar, setMostrarModalAsignar] = useState(false);
@@ -407,17 +410,19 @@ export default function PersonalPagina() {
     }
   };
 
-  const handleEliminar = async (p) => {
-    const rutAEliminar = obtenerRut(p);
-    const nombre = obtenerNombre(p);
-    const usuarioSesion = JSON.parse(localStorage.getItem('usuario') || '{}');
+  const handleEliminar = (p) => {
+    setAlertaFlotante('');
+    setPersonalAEliminar(p);
+  };
 
-    if (!window.confirm(`Esta seguro de que desea eliminar a ${nombre} (RUT: ${rutAEliminar})?`)) {
-      return;
-    }
+  const confirmarEliminarPersonal = async () => {
+    if (!personalAEliminar || eliminandoPersonal) return;
+    const rutAEliminar = obtenerRut(personalAEliminar);
 
+    setEliminandoPersonal(true);
     try {
       setAlertaFlotante('');
+      const usuarioSesion = JSON.parse(localStorage.getItem('usuario') || '{}');
       const respuesta = await fetch(`${API_URL}/api/usuarios/${encodeURIComponent(rutAEliminar)}`, {
         method: 'DELETE',
         headers: {
@@ -443,6 +448,9 @@ export default function PersonalPagina() {
     } catch (err) {
       console.error('Error al eliminar personal:', err);
       mostrarErrorFlotante(err.message);
+    } finally {
+      setPersonalAEliminar(null);
+      setEliminandoPersonal(false);
     }
   };
 
@@ -502,6 +510,71 @@ export default function PersonalPagina() {
       console.error('Error al actualizar personal eventual:', error);
       mostrarErrorFlotante(error.message);
     }
+  };
+
+  const handleActualizarAsignacion = async (id, datos) => {
+    const respuesta = await fetch(`${API_URL}/api/personal/asignaciones/${id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+      },
+      body: JSON.stringify(datos)
+    });
+    const resultado = await respuesta.json();
+    if (!respuesta.ok) {
+      throw new Error(resultado.mensaje || 'No se pudo actualizar la asignación.');
+    }
+
+    const { asignacion: actualizada, disponibilidad } = resultado.datos;
+    const rutTrabajador = personalSeleccionado?.rut;
+    if (rutTrabajador) {
+      const actualizarTrabajador = trabajador => ({
+        ...trabajador,
+        disponibilidad,
+        estado: disponibilidad,
+        Estado: disponibilidad,
+        asignaciones: (trabajador.asignaciones || []).map(asignacion =>
+          asignacion.id === id ? actualizada : asignacion
+        )
+      });
+      setPersonal(actual => actual.map(trabajador =>
+        trabajador.rut === rutTrabajador ? actualizarTrabajador(trabajador) : trabajador
+      ));
+      setPersonalSeleccionado(actual =>
+        actual?.rut === rutTrabajador ? actualizarTrabajador(actual) : actual
+      );
+    }
+    return actualizada;
+  };
+
+  const handleEliminarAsignacion = async id => {
+    const respuesta = await fetch(`${API_URL}/api/personal/asignaciones/${id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+      }
+    });
+    const resultado = await respuesta.json();
+    if (!respuesta.ok) {
+      throw new Error(resultado.mensaje || 'No se pudo eliminar la asignación.');
+    }
+
+    const { personalRut, asignaciones, disponibilidad } = resultado.datos;
+    const actualizarTrabajador = trabajador => ({
+      ...trabajador,
+      asignaciones,
+      disponibilidad,
+      estado: disponibilidad,
+      Estado: disponibilidad
+    });
+    setPersonal(actual => actual.map(trabajador =>
+      trabajador.rut === personalRut ? actualizarTrabajador(trabajador) : trabajador
+    ));
+    setPersonalSeleccionado(actual =>
+      actual?.rut === personalRut ? actualizarTrabajador(actual) : actual
+    );
+    return resultado.datos;
   };
 
   const handleVerCurriculum = async (persona) => {
@@ -934,6 +1007,17 @@ export default function PersonalPagina() {
           setMostrarModal(false);
         }}
         onGuardar={handleGuardarNuevoPersonal}
+        onActualizarAsignacion={handleActualizarAsignacion}
+        onEliminarAsignacion={handleEliminarAsignacion}
+      />
+      <ConfirmacionPagina
+        isOpen={Boolean(personalAEliminar)}
+        titulo="Eliminar trabajador"
+        mensaje={`¿Está seguro de eliminar a ${obtenerNombre(personalAEliminar)} (RUT: ${obtenerRut(personalAEliminar)})?`}
+        textoConfirmar="Eliminar trabajador"
+        cargando={eliminandoPersonal}
+        onConfirmar={confirmarEliminarPersonal}
+        onCancelar={() => setPersonalAEliminar(null)}
       />
 
       {/* Modal Pago Individual de Sueldo */}

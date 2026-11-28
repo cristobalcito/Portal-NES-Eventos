@@ -1,4 +1,8 @@
 const prisma = require('../lib/prisma');
+const {
+  MAX_VEHICULOS_SIN_COSTO,
+  COSTO_VEHICULO_ADICIONAL
+} = require('../servicios/vehiculoConstantes');
 
 const obtenerDiaLocalChile = (fecha) => {
   return new Intl.DateTimeFormat('en-CA', {
@@ -12,6 +16,32 @@ const obtenerDiaLocalChile = (fecha) => {
 const esEstadoBloqueado = (disponibilidad) => {
   const estado = String(disponibilidad || '').trim().toLowerCase();
   return estado === 'no disponible' || estado === 'inactivo';
+};
+
+const obtenerResumenDisponibilidad = (asignaciones) => {
+  if (asignaciones.length === 0) return 'Disponible';
+  if (asignaciones.length === 1) {
+    const asignacion = asignaciones[0];
+    return `Asignado a Evento #${asignacion.planEspecificoId} (${asignacion.rolAsignado})`;
+  }
+  return `Asignado a ${asignaciones.length} eventos (${asignaciones
+    .map((asignacion) => `#${asignacion.planEspecificoId}`)
+    .join(', ')})`;
+};
+
+const actualizarDisponibilidadDesdeAsignaciones = async (tx, personalRut) => {
+  const asignaciones = await tx.asignacionPersonal.findMany({
+    where: { personalRut },
+    orderBy: { fechaAsignacion: 'asc' }
+  });
+  const disponibilidad = obtenerResumenDisponibilidad(asignaciones);
+
+  await tx.personalEventual.update({
+    where: { rut: personalRut },
+    data: { disponibilidad }
+  });
+
+  return { asignaciones, disponibilidad };
 };
 
 // GET /api/personal
@@ -312,9 +342,177 @@ const asignarPersonalAEvento = async (req, res) => {
   }
 };
 
+const actualizarAsignacionPersonal = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ mensaje: 'El ID de la asignación no es válido.' });
+    }
+
+    const { rolAsignado } = req.body;
+    if (typeof rolAsignado !== 'string' || !rolAsignado.trim() || rolAsignado.trim().length > 100) {
+      return res.status(400).json({
+        mensaje: 'El rol debe tener entre 1 y 100 caracteres.'
+      });
+    }
+
+    const descripcionRecibida = req.body.descripcionTrabajo;
+    if (descripcionRecibida != null && typeof descripcionRecibida !== 'string') {
+      return res.status(400).json({ mensaje: 'La descripción del trabajo debe ser texto.' });
+    }
+    const descripcionTrabajo =
+      typeof descripcionRecibida === 'string' ? descripcionRecibida.trim() : '';
+    if (descripcionTrabajo.length > 1000) {
+      return res.status(400).json({
+        mensaje: 'La descripción del trabajo no puede superar los 1000 caracteres.'
+      });
+    }
+
+    const valorSueldo = req.body.sueldoAsignado;
+    const sueldoAsignado =
+      valorSueldo === undefined || valorSueldo === null || valorSueldo === ''
+        ? null
+        : Number(valorSueldo);
+    if (sueldoAsignado !== null && (!Number.isSafeInteger(sueldoAsignado) || sueldoAsignado <= 0)) {
+      return res.status(400).json({
+        mensaje: 'El sueldo asignado debe ser un monto entero mayor a 0 o dejarse vacío.'
+      });
+    }
+
+    const actualizada = await prisma.$transaction(async (tx) => {
+      const asignacionActual = await tx.asignacionPersonal.findUnique({
+        where: { id },
+        select: { personalRut: true }
+      });
+      if (!asignacionActual) return null;
+
+      const asignacion = await tx.asignacionPersonal.update({
+        where: { id },
+        data: {
+          rolAsignado: rolAsignado.trim(),
+          descripcionTrabajo: descripcionTrabajo || null,
+          sueldoAsignado
+        },
+        include: {
+          planEspecifico: {
+            select: { idPE: true, descripcion: true, fecha: true, lugar: true }
+          }
+        }
+      });
+
+      const resultadoDisponibilidad = await actualizarDisponibilidadDesdeAsignaciones(
+        tx,
+        asignacionActual.personalRut
+      );
+      return {
+        asignacion,
+        disponibilidad: resultadoDisponibilidad.disponibilidad
+      };
+    });
+
+    if (!actualizada) {
+      return res.status(404).json({ mensaje: 'La asignación no existe.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      mensaje: 'La asignación se actualizó correctamente.',
+      datos: actualizada
+    });
+  } catch (error) {
+    console.error('Error al actualizar la asignación personal:', error);
+    return res.status(500).json({ mensaje: 'No se pudo actualizar la asignación.' });
+  }
+};
+
+const eliminarAsignacionPersonal = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ mensaje: 'El ID de la asignación no es válido.' });
+    }
+
+    const eliminada = await prisma.$transaction(async (tx) => {
+      const asignacion = await tx.asignacionPersonal.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          personalRut: true,
+          planEspecificoId: true
+        }
+      });
+      if (!asignacion) return null;
+
+      const reservaVehiculo = await tx.reservaVehiculo.findFirst({
+        where: {
+          conductorRut: asignacion.personalRut,
+          planEspecificoId: asignacion.planEspecificoId,
+          estado: 'RESERVADO'
+        },
+        include: { planEspecifico: true }
+      });
+
+      if (reservaVehiculo) {
+        const totalAntesEnEvento = await tx.reservaVehiculo.count({
+          where: {
+            planEspecificoId: asignacion.planEspecificoId,
+            estado: 'RESERVADO'
+          }
+        });
+
+        await tx.reservaVehiculo.delete({ where: { id: reservaVehiculo.id } });
+
+        if (totalAntesEnEvento > MAX_VEHICULOS_SIN_COSTO) {
+          await tx.planEspecifico.update({
+            where: { idPE: asignacion.planEspecificoId },
+            data: {
+              costoTotal: Math.max(
+                0,
+                reservaVehiculo.planEspecifico.costoTotal - COSTO_VEHICULO_ADICIONAL
+              )
+            }
+          });
+        }
+      }
+
+      await tx.asignacionPersonal.delete({ where: { id } });
+      await tx.alerta.deleteMany({
+        where: {
+          personalEventualRut: asignacion.personalRut,
+          planEspecificoId: asignacion.planEspecificoId,
+          tipo: `ASIGNACION_PERSONAL_${asignacion.personalRut}`,
+          leida: false
+        }
+      });
+
+      const resultado = await actualizarDisponibilidadDesdeAsignaciones(tx, asignacion.personalRut);
+      return {
+        personalRut: asignacion.personalRut,
+        asignaciones: resultado.asignaciones,
+        disponibilidad: resultado.disponibilidad
+      };
+    });
+
+    if (!eliminada) {
+      return res.status(404).json({ mensaje: 'La asignación no existe.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      mensaje: 'La asignación se eliminó correctamente.',
+      datos: eliminada
+    });
+  } catch (error) {
+    console.error('Error al eliminar la asignación personal:', error);
+    return res.status(500).json({ mensaje: 'No se pudo eliminar la asignación.' });
+  }
+};
+
 module.exports = {
   obtenerPersonal,
   obtenerMisTrabajos,
   crearPersonal,
-  asignarPersonalAEvento
+  asignarPersonalAEvento,
+  actualizarAsignacionPersonal,
+  eliminarAsignacionPersonal
 };
