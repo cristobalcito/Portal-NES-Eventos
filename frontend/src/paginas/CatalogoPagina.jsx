@@ -92,21 +92,22 @@ export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
     }
   };
 
-  const manejarEliminar = (plan) => {
+  const manejarEliminar = (plan, numeroVisual) => {
     setMensajeOperacion({ tipo: '', texto: '' });
-    setPlanAEliminar(plan);
+    setPlanAEliminar({ ...plan, numeroVisual });
   };
 
   const confirmarEliminarPlan = async () => {
     if (!planAEliminar || procesandoEliminacion) return;
     const idPlan = planAEliminar.idPL || planAEliminar.id;
+    const numeroVisual = planAEliminar.numeroVisual || idPlan;
     setProcesandoEliminacion(true);
     try {
       await eliminarPlanBaseServicio(idPlan);
       setPlanes((planesPrevios) =>
         planesPrevios.filter((p) => (p.idPL || p.id) !== idPlan)
       );
-      setMensajeOperacion({ tipo: 'exito', texto: `Plan Base #${idPlan} eliminado.` });
+      setMensajeOperacion({ tipo: 'exito', texto: `Plan Base #${numeroVisual} eliminado.` });
     } catch (err) {
       setMensajeOperacion({
         tipo: 'error',
@@ -247,6 +248,7 @@ export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
           >
             {planes.map((plan, index) => {
               const idPlan = plan.idPL || plan.id || (index + 1);
+              const numeroVisual = index + 1;
               return (
                 <div 
                   key={idPlan}
@@ -259,7 +261,7 @@ export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
                   }}
                 >
                   <TarjetaPlanComponente
-                    titulo={`Plan Base #${idPlan}`}
+                    titulo={`Plan Base #${numeroVisual}`}
                     precio={plan.costoBase !== undefined ? `$${Number(plan.costoBase).toLocaleString('es-CL')}` : '$0'}
                     descripcion={plan.descripcion || 'Sin descripción'}
                   />
@@ -289,7 +291,7 @@ export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
                         Editar
                       </button>
                       <button
-                        onClick={() => manejarEliminar(plan)}
+                        onClick={() => manejarEliminar(plan, numeroVisual)}
                         style={{
                           width: '100%',
                           padding: '0.5rem 0.25rem',
@@ -360,7 +362,7 @@ export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
       <ConfirmacionPagina
         isOpen={Boolean(planAEliminar)}
         titulo="Eliminar plan base"
-        mensaje={`¿Estás seguro de eliminar el Plan Base #${planAEliminar?.idPL || planAEliminar?.id}?`}
+        mensaje={`¿Estás seguro de eliminar el Plan Base #${planAEliminar?.numeroVisual || planAEliminar?.idPL || planAEliminar?.id}?`}
         textoConfirmar="Eliminar plan"
         cargando={procesandoEliminacion}
         onConfirmar={confirmarEliminarPlan}
