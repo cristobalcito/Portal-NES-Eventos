@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import ModalEquipoArrendado from '../components/ModalEquipoArrendado.jsx';
+import ModalEquipoArrendado from '../componentes/ModalEquipoArrendado.jsx';
 import {
   API_URL, pedir, formatearFecha, formatearFechaHora, formatearPesos, estilos, Etiqueta
 } from '../servicios/inventarioLogisticaServicio.jsx';
@@ -16,6 +16,7 @@ export default function EquiposArrendadosPagina() {
   const [accionPendiente, setAccionPendiente] = useState(null);
   const [procesando, setProcesando] = useState(false);
   const [errorAccion, setErrorAccion] = useState('');
+  const [descargandoId, setDescargandoId] = useState(null);
 
   const cargarDatos = async () => {
     try {
@@ -70,6 +71,34 @@ export default function EquiposArrendadosPagina() {
       setErrorAccion(err.message);
     } finally {
       setProcesando(false);
+    }
+  };
+
+  const descargarGarantia = async (equipo) => {
+    setDescargandoId(equipo.id);
+    setErrorAccion('');
+    try {
+      const token = localStorage.getItem('token');
+      const respuesta = await fetch(`${API_URL}/api/equipos-arrendados/${equipo.id}/garantia`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}));
+        throw new Error(datos.mensaje || datos.error || 'No se pudo descargar la garantía.');
+      }
+
+      const url = URL.createObjectURL(await respuesta.blob());
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = equipo.garantiaNombre || `garantia-${equipo.id}`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      setErrorAccion(error.message);
+    } finally {
+      setDescargandoId(null);
     }
   };
 
@@ -132,6 +161,9 @@ export default function EquiposArrendadosPagina() {
       )}
 
       {mensajeExito && <div style={estilos.exito}>{mensajeExito}</div>}
+      {errorAccion && !accionPendiente && (
+        <p role="alert" style={estilos.error}>{errorAccion}</p>
+      )}
 
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '15px', flexWrap: 'wrap' }}>
         {botonFiltro('activos', 'En arriendo')}
@@ -189,8 +221,14 @@ export default function EquiposArrendadosPagina() {
                   <td style={estilos.td}>{formatearPesos(e.costo)}</td>
                   <td style={estilos.td}>{etiquetaPlazo(e)}</td>
                   <td style={{ ...estilos.td, whiteSpace: 'nowrap' }}>
-                    <a href={`${API_URL}/api/equipos-arrendados/${e.id}/garantia`} target="_blank" rel="noreferrer"
-                      style={{ ...estilos.botonTabla, textDecoration: 'none', display: 'inline-block' }}>Garantia</a>
+                    <button
+                      type="button"
+                      onClick={() => descargarGarantia(e)}
+                      disabled={descargandoId === e.id}
+                      style={estilos.botonTabla}
+                    >
+                      {descargandoId === e.id ? 'Descargando...' : 'Garantía'}
+                    </button>
                     {e.estado !== 'devuelto' && (
                       <button style={{ ...estilos.botonTabla, marginLeft: '6px' }}
                         onClick={() => { setErrorAccion(''); setAccionPendiente({ tipo: 'devolver', equipo: e }); }}>Devuelto</button>

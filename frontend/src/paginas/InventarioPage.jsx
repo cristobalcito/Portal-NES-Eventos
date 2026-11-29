@@ -3,9 +3,10 @@ import { notificarCambioAlertas } from '../servicios/alertasServicio.js';
 import {
   pedir, encabezadoAutorizacion, formatearFecha, Etiqueta
 } from '../servicios/inventarioLogisticaServicio.jsx';
-import NotificacionPagina from '../components/NotificacionPagina';
+import NotificacionPagina from '../componentes/NotificacionPagina';
+import { API_ROOT_URL as API_URL } from '../servicios/configuracionApi.js';
 
-export default function InventarioPage() {
+export default function InventarioPage({ altoMinimo = '100vh' } = {}) {
   const [productos, setProductos] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   // RU-1: filtro por estado y error al cargar (por ejemplo, si el usuario no tiene permiso)
@@ -29,16 +30,25 @@ export default function InventarioPage() {
   const [nuevoStock, setNuevoStock] = useState(1);
   const [guardandoProducto, setGuardandoProducto] = useState(false);
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-  // La lista se carga desde /api/estado-equipos (RU-1): trae cada equipo con su código,
-  // sus cantidades por estado y la fecha en que vuelve de mantención.
+  // El inventario muestra los productos registrados; el estado detallado se consulta en su propia página.
   // Requiere sesión iniciada y ser personal de la empresa (lo verifica el backend).
-  const cargarInventario = () => {
+  const cargarInventario = async () => {
     setErrorCarga('');
-    pedir('/api/estado-equipos', { headers: encabezadoAutorizacion() })
-      .then((data) => setProductos(Array.isArray(data) ? data : []))
-      .catch((err) => setErrorCarga(err.message));
+    try {
+      const data = await pedir('/api/inventario', { headers: encabezadoAutorizacion() });
+      setProductos(
+        Array.isArray(data)
+          ? data.map((item) => ({
+              ...item,
+              codigo: `EQ-${String(item.id).padStart(3, '0')}`,
+              proximoRetorno: null
+            }))
+          : []
+      );
+    } catch (err) {
+      setErrorCarga(err.message);
+    }
   };
 
   useEffect(() => {
@@ -121,7 +131,10 @@ export default function InventarioPage() {
       setProcesandoReserva(true);
       const res = await fetch(`${API_URL}/api/inventario/reservar`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...encabezadoAutorizacion()
+        },
         body: JSON.stringify({
           idInventario: productoSeleccionadoId,
           cantidadRequerida: Number(cantidadInput),
@@ -165,7 +178,10 @@ export default function InventarioPage() {
       setGuardandoProducto(true);
       const res = await fetch(`${API_URL}/api/inventario`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...encabezadoAutorizacion()
+        },
         body: JSON.stringify({
           producto: nuevoNombre.trim(),
           marca: nuevaMarca.trim() || null,
@@ -198,7 +214,7 @@ export default function InventarioPage() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#e9e7ec', fontFamily: 'sans-serif' }}>
+    <div style={{ display: 'flex', minHeight: altoMinimo, backgroundColor: '#e9e7ec', fontFamily: 'sans-serif' }}>
 
       <main style={{ flex: 1, padding: '30px', boxSizing: 'border-box' }}>
 

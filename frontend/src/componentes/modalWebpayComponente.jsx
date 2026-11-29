@@ -117,11 +117,15 @@ export default function ModalWebpayComponente({
       pagador: usuarioActual?.nombre || 'Usuario'
     };
 
-    setProcesando(false);
-    setComprobante(comprobanteSimulado);
-
-    if (alCompletarPago) {
-      alCompletarPago(comprobanteSimulado);
+    try {
+      if (alCompletarPago) {
+        await alCompletarPago(comprobanteSimulado);
+      }
+      setComprobante(comprobanteSimulado);
+    } catch (err) {
+      setError(err.message || 'No se pudo registrar el pago.');
+    } finally {
+      setProcesando(false);
     }
   };
 

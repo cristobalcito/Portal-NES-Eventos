@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API_ROOT_URL as API_URL } from './configuracionApi.js';
 
 const obtenerRolActivo = () => {
   const rolDirecto = localStorage.getItem('rol');
@@ -60,6 +60,19 @@ export const obtenerRecursosHorarioServicio = async (fecha, excluirEventoId) => 
     throw new Error(errorData.mensaje || 'Error al obtener la disponibilidad de recursos.');
   }
   return await res.json();
+};
+
+export const obtenerOpcionesVehiculoServicio = async (fecha, excluirEventoId) => {
+  const parametros = new URLSearchParams({ fecha });
+  if (excluirEventoId) parametros.set('excluirEventoId', excluirEventoId);
+  const res = await fetch(`${API_URL}/api/vehiculos/opciones-reserva?${parametros}`, {
+    headers: obtenerHeaders()
+  });
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(datos.mensaje || 'Error al obtener vehículos y conductores disponibles.');
+  }
+  return datos.datos;
 };
 
 export const modificarPlanEspecificoServicio = async (idPE, datos) => {

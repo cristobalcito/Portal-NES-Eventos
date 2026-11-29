@@ -1,13 +1,15 @@
 import React from 'react';
 import { obtenerEstiloBoton } from '../servicios/sidebarServicio.js';
 import { rutasRestringidasPersonalEventual } from '../utilidades/permisosNavegacion.js';
-import { FaHome } from "react-icons/fa";
+import { FaHome, FaKey } from "react-icons/fa";
 import { GrCatalog } from "react-icons/gr";
 import { MdCake } from "react-icons/md";
 import { FaPerson } from "react-icons/fa6";
 import { MdInventory } from "react-icons/md";
 import { FaCar } from "react-icons/fa6";
 import { GrUserWorker } from "react-icons/gr";
+import { GiFogLight } from "react-icons/gi";
+import { RiCake3Line } from "react-icons/ri";
 
 
 const ETIQUETAS_ROL = {
@@ -21,15 +23,19 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
   const esCliente = usuario?.rol === 'CLIENTE';
   const itemInicio = { nombre: 'Home', ruta: '/home', icono: <FaHome aria-hidden="true" /> };
   const itemCatalogo = { nombre: 'Catálogo', ruta: '/catalogo', icono: <GrCatalog aria-hidden="true" /> };
+  const itemMisEventosCliente = { nombre: 'Mis eventos', ruta: '/mis-eventos-cliente', icono: <RiCake3Line aria-hidden="true" /> };
   const itemEventos = { nombre: 'Gestionar eventos', ruta: '/eventos', icono: <MdCake aria-hidden="true" /> };
   const itemPersonal = { nombre: 'Personal', ruta: '/personal', icono: <FaPerson aria-hidden="true" /> };
   const itemInventario = { nombre: 'Inventario', ruta: '/inventario', icono: <MdInventory aria-hidden="true" /> };
   const itemVehiculos = { nombre: 'Vehículos', ruta: '/vehiculos', icono: <FaCar aria-hidden="true" /> };
+  const itemEstadoEquipos = { nombre: 'Estado de equipos', ruta: '/estado-equipos', icono: <GiFogLight aria-hidden="true" /> };
+const itemArrendados = { nombre: 'Equipos arrendados', ruta: '/arrendados', icono: <FaKey aria-hidden="true" /> };
 
 
   const menuItems = esCliente
     ? [
         itemInicio,
+        itemMisEventosCliente,
         itemCatalogo,
       ]
     : [
@@ -37,9 +43,8 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
         itemEventos,
         itemPersonal,
         itemInventario,
-        { nombre: ' Estado de equipos', ruta: '/estado-equipos' },
-        { nombre: ' Mantenciones', ruta: '/mantenciones' },
-        { nombre: ' Equipos arrendados', ruta: '/arrendados' },
+        itemEstadoEquipos,
+        itemArrendados,
         itemCatalogo,
         itemVehiculos,
       ];

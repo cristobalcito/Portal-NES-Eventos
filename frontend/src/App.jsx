@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Login from './Login';
-import InicioPagina from './pages/InicioPagina.jsx';
-import CatalogoPagina from './pages/CatalogoPagina.jsx';
-import GestionarEventos from './pages/GestionarEventos.jsx';
-import InventarioPage from './pages/InventarioPage.jsx';
-import PersonalPagina from './pages/PersonalPagina.jsx';
-import GestionUsuarios from './pages/GestionarUsuarioPage.jsx';
-import HorarioCompartidoPagina from './pages/HorarioCompartidoPagina.jsx';
-import Sidebar from './components/SidebarComponente.jsx';
-import MantencionesPagina from './pages/MantencionesPagina.jsx';
-import EquiposArrendadosPagina from './pages/EquiposArrendadosPagina.jsx';
-import CampanaAlertas from './components/CampanaAlertas.jsx';
-import VehiculoPagina from './pages/vehiculoPagina.jsx';
-import MisTrabajosPagina from './pages/MisTrabajosPagina.jsx';
+import InicioPagina from './paginas/InicioPagina.jsx';
+import CatalogoPagina from './paginas/CatalogoPagina.jsx';
+import GestionarEventos from './paginas/GestionarEventos.jsx';
+import EstadoEquiposPagina from './paginas/EstadoEquiposPagina.jsx';
+import InventarioPage from './paginas/InventarioPage.jsx';
+import PersonalPagina from './paginas/PersonalPagina.jsx';
+import GestionUsuarios from './paginas/GestionarUsuarioPage.jsx';
+import HorarioCompartidoPagina from './paginas/HorarioCompartidoPagina.jsx';
+import Sidebar from './componentes/SidebarComponente.jsx';
+import EquiposArrendadosPagina from './paginas/EquiposArrendadosPagina.jsx';
+import CampanaAlertas from './componentes/CampanaAlertas.jsx';
+import VehiculoPagina from './paginas/vehiculoPagina.jsx';
+import MisTrabajosPagina from './paginas/MisTrabajosPagina.jsx';
+import MisEventosClientePagina from './paginas/MisEventosClientePagina.jsx';
 import { rutasRestringidasPersonalEventual } from './utilidades/permisosNavegacion.js';
 
 const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
@@ -218,7 +219,7 @@ function App() {
         soloLectura: esCliente,
     };
 
-    const rutasPermitidasCliente = ['/home', '/horario', '/horario-compartido', '/catalogo'];
+    const rutasPermitidasCliente = ['/home', '/horario', '/horario-compartido', '/catalogo', '/mis-eventos-cliente'];
     const rutaEfectiva = esCliente && !rutasPermitidasCliente.includes(seccionActual)
         ? '/home'
         : seccionActual;
@@ -254,9 +255,25 @@ function App() {
                     );
                 }
                 return <MisTrabajosPagina {...propsDeNavegacion} />;
-            case '/inventario':
+            case '/mis-eventos-cliente':
+                if (!esCliente) {
+                    return (
+                        <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                            <h2>Acceso Denegado</h2>
+                            <p>Esta sección está reservada exclusivamente para clientes.</p>
+                        </div>
+                    );
+                }
+                return <MisEventosClientePagina />;
             case '/estado-equipos':
-                return <InventarioPage {...propsDeNavegacion} />;
+            case '/mantenciones':
+                return (
+                    <EstadoEquiposPagina
+                        vistaInicial={seccionActual === '/mantenciones' ? 'mantenciones' : 'estado'}
+                    />
+                );
+            case '/inventario':
+                return <InventarioPage />;
             case '/vehiculos':
                 return <VehiculoPagina {...propsDeNavegacion} />;
             case '/usuarios':
@@ -301,8 +318,6 @@ function App() {
                         </div>
                     </div>
                 );
-            case '/mantenciones':
-                return <MantencionesPagina {...propsDeNavegacion} />;
             case '/arrendados':
                 return <EquiposArrendadosPagina {...propsDeNavegacion} />;
             case '/catalogo':

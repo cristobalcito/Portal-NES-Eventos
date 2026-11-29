@@ -1,5 +1,5 @@
 // frontend/src/servicios/crearPlanBaseServicio.js
-const API_BASE_URL = 'http://localhost:3000/api';
+import { API_BASE_URL } from './configuracionApi.js';
 
 export async function crearPlanBaseServicio(datosPlan) {
   const respuesta = await fetch(`${API_BASE_URL}/catalogo/crear-plan-base`, {

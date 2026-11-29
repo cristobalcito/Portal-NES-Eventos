@@ -1,10 +1,18 @@
 // Funciones compartidas por las páginas de Mantenciones y Equipos arrendados
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API_ROOT_URL } from './configuracionApi.js';
+
+export const API_URL = API_ROOT_URL;
 
 // Hace una petición y lanza un Error con el mensaje del backend si falla
 export async function pedir(ruta, opciones = {}) {
-  const respuesta = await fetch(`${API_URL}${ruta}`, opciones);
+  const headers = new Headers(opciones.headers || {});
+  const token = localStorage.getItem('token');
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers });
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) {
     throw new Error(datos.mensaje || datos.error || 'Ocurrió un error en el servidor');

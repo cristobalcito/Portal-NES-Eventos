@@ -2,8 +2,8 @@ var express = require('express');
 var router = express.Router();
 var bcrypt = require('bcryptjs');
 var jwt = require('jsonwebtoken');
-var { getJwtSecret } = require('../lib/jwt');
-var prisma = require('../lib/prisma');
+var { getJwtSecret } = require('../infraestructura/jwt');
+var prisma = require('../infraestructura/prisma');
 var { normalizarRut } = require('../servicios/rutServicio');
 
 var determinarRolUsuario = function(usuario) {

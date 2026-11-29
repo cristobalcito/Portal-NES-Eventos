@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import ModalMantencion from '../components/ModalMantencion.jsx';
+import ModalMantencion from '../componentes/ModalMantencion.jsx';
 import { notificarCambioAlertas } from '../servicios/alertasServicio.js';
 import {
   pedir, encabezadoAutorizacion, obtenerUsuarioSesion,
   formatearFecha, formatearPesos, estilos, Etiqueta
 } from '../servicios/inventarioLogisticaServicio.jsx';
 
-export default function MantencionesPagina() {
+export default function MantencionesPagina({ altoMinimo = estilos.pagina.minHeight } = {}) {
   const [mantenciones, setMantenciones] = useState([]);
   const [equipos, setEquipos] = useState([]);
   const [filtro, setFiltro] = useState('activas');
@@ -24,15 +24,21 @@ export default function MantencionesPagina() {
 
   const usuario = obtenerUsuarioSesion();
   const rol = usuario && usuario.rol;
-  const puedeVerBotonRetorno = rol === 'GERENTE_GENERAL' || rol === 'PERSONAL_OPERACIONES';
+  const especialidad = (
+    usuario?.personalOperaciones?.especialidad ||
+    usuario?.especialidad ||
+    ''
+  ).trim().toLowerCase();
+  const puedeVerBotonRetorno = rol === 'GERENTE_GENERAL' || especialidad === 'jefe';
+  const puedeAprobarGasto = rol === 'GERENTE_GENERAL';
 
   const cargarDatos = async () => {
     try {
       setCargando(true);
       setErrorCarga('');
       const [listaMantenciones, listaEquipos] = await Promise.all([
-        pedir('/api/mantenciones'),
-        pedir('/api/inventario')
+        pedir('/api/mantenciones', { headers: encabezadoAutorizacion() }),
+        pedir('/api/inventario', { headers: encabezadoAutorizacion() })
       ]);
       setMantenciones(Array.isArray(listaMantenciones) ? listaMantenciones : []);
       setEquipos(Array.isArray(listaEquipos) ? listaEquipos : []);
@@ -56,14 +62,14 @@ export default function MantencionesPagina() {
     if (mantencionEditando) {
       await pedir(`/api/mantenciones/${mantencionEditando.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...encabezadoAutorizacion(), 'Content-Type': 'application/json' },
         body: JSON.stringify(datos)
       });
       mostrarMensaje('Mantención actualizada.');
     } else {
       const nueva = await pedir('/api/mantenciones', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...encabezadoAutorizacion(), 'Content-Type': 'application/json' },
         body: JSON.stringify(datos)
       });
       mostrarMensaje(`"${nueva.inventario.producto}" enviado a mantención (${nueva.cantidad} unidad/es).`);
@@ -88,6 +94,24 @@ export default function MantencionesPagina() {
     } catch (err) {
       setErrorFicha(err.message);
       setConfirmandoRetorno(false);
+    } finally {
+      setFinalizando(false);
+    }
+  };
+
+  const aprobarGasto = async () => {
+    try {
+      setFinalizando(true);
+      setErrorFicha('');
+      const aprobada = await pedir(`/api/mantenciones/${fichaAbierta.id}/aprobar-gasto`, {
+        method: 'PATCH',
+        headers: encabezadoAutorizacion()
+      });
+      setFichaAbierta(aprobada);
+      mostrarMensaje('Gasto autorizado por Gerencia General.');
+      await cargarDatos();
+    } catch (err) {
+      setErrorFicha(err.message);
     } finally {
       setFinalizando(false);
     }
@@ -144,7 +168,7 @@ export default function MantencionesPagina() {
   );
 
   return (
-    <div style={estilos.pagina}>
+    <div style={{ ...estilos.pagina, minHeight: altoMinimo }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '20px', marginBottom: '20px', flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ margin: 0, color: '#523354', fontSize: '28px' }}>Mantención de equipos</h1>
@@ -207,7 +231,12 @@ export default function MantencionesPagina() {
                   <td style={estilos.td}>{formatearFecha(m.fechaEnvio)}</td>
                   <td style={estilos.td}>{formatearFecha(m.fechaRetornoEstimada)}</td>
                   <td style={estilos.td}>{formatearPesos(m.costoReparacion)}</td>
-                  <td style={estilos.td}>{etiquetaEstado(m)}</td>
+                  <td style={estilos.td}>
+                    {etiquetaEstado(m)}
+                    <div style={{ marginTop: '5px', fontSize: '12px', color: m.estadoAprobacion === 'APROBADA' ? '#166534' : '#92400e' }}>
+                      Gasto {m.estadoAprobacion === 'APROBADA' ? 'autorizado' : 'pendiente'}
+                    </div>
+                  </td>
                   <td style={{ ...estilos.td, whiteSpace: 'nowrap' }}>
                     <button onClick={(e) => { e.stopPropagation(); abrirFicha(m); }}
                       style={estilos.botonTabla}>Ver ficha</button>
@@ -251,7 +280,8 @@ export default function MantencionesPagina() {
               <Dato titulo="Fecha de envío" valor={formatearFecha(fichaAbierta.fechaEnvio)} />
               <Dato titulo="Retorno estimado" valor={formatearFecha(fichaAbierta.fechaRetornoEstimada)} />
               <Dato titulo="Costo de reparación" valor={formatearPesos(fichaAbierta.costoReparacion)} />
-              <Dato titulo="Gasto aprobado por" valor={fichaAbierta.aprobadoPor} />
+              <Dato titulo="Estado de autorización" valor={fichaAbierta.estadoAprobacion === 'APROBADA' ? 'Autorizado' : 'Pendiente'} />
+              <Dato titulo="Autorizado por (RUT)" valor={fichaAbierta.aprobadoPor || '-'} />
               {fichaAbierta.estado === 'finalizada' && (
                 <>
                   <Dato titulo="Retornó el" valor={formatearFecha(fichaAbierta.fechaRetornoReal)} />
@@ -271,10 +301,24 @@ export default function MantencionesPagina() {
             )}
             {errorFicha && <p style={{ ...estilos.error, marginTop: '15px' }}>{errorFicha}</p>}
 
+            {fichaAbierta.estadoAprobacion === 'PENDIENTE' && puedeAprobarGasto && (
+              <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end' }}>
+                <button onClick={aprobarGasto} disabled={finalizando} style={{ ...estilos.botonPrimario, backgroundColor: '#166534' }}>
+                  {finalizando ? 'Autorizando...' : 'Autorizar gasto'}
+                </button>
+              </div>
+            )}
+
+            {fichaAbierta.estadoAprobacion === 'PENDIENTE' && !puedeAprobarGasto && (
+              <p style={{ ...estilos.alerta, marginTop: '15px' }}>
+                El gasto está pendiente de autorización exclusiva del Gerente General.
+              </p>
+            )}
+
             {fichaAbierta.estado === 'en mantención' && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>
                 <button onClick={() => abrirEditar(fichaAbierta)} style={estilos.botonSecundario}>Editar datos</button>
-                {puedeVerBotonRetorno && !confirmandoRetorno && (
+                {puedeVerBotonRetorno && fichaAbierta.estadoAprobacion === 'APROBADA' && !confirmandoRetorno && (
                   <button onClick={() => setConfirmandoRetorno(true)} style={{ ...estilos.botonPrimario, backgroundColor: '#2e7d32' }}>
                     Marcar como disponible
                   </button>

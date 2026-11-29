@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 
 async function main() {
   const rut = '12345678-9';

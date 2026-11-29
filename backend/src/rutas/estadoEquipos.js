@@ -1,9 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { autenticarToken } = require('../middlewares/auth');
+const { permitirGestionOperativa } = require('../middlewares/permisosOperativos');
 const { obtenerEstadoEquipos } = require('../controladores/estadoEquiposControlador');
 
-// Solo usuarios con sesión iniciada (se verifica el token)
-router.get('/', autenticarToken, obtenerEstadoEquipos);
+router.get('/', ...permitirGestionOperativa, obtenerEstadoEquipos);
 
 module.exports = router;

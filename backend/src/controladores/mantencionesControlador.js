@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const { obtenerRolUsuario, puedeFinalizarMantencion } = require('../servicios/permisosServicio');
 const { MANTENCION_ACTIVA, estaAtrasada } = require('../servicios/estadoMantencion');
 const { STOCK_BAJO, MANTENCION_PENDIENTE, actualizarAlertasTrasGuardar } = require('../servicios/alertasOperativasServicio');
@@ -17,7 +17,6 @@ const validarDatos = (datos) => {
   const errores = [];
 
   if (!esTextoValido(datos.falla)) errores.push('Debes describir la falla reportada.');
-  if (!esTextoValido(datos.aprobadoPor)) errores.push('Debes indicar quién aprobó el gasto.');
   if (!esFechaValida(datos.fechaEnvio)) errores.push('La fecha de envío no es válida.');
   if (!esFechaValida(datos.fechaRetornoEstimada)) errores.push('La fecha de retorno estimada no es válida.');
 
@@ -108,7 +107,8 @@ const registrarMantencion = async (req, res) => {
         fechaEnvio: new Date(req.body.fechaEnvio),
         fechaRetornoEstimada: new Date(req.body.fechaRetornoEstimada),
         costoReparacion: Number(req.body.costoReparacion),
-        aprobadoPor: req.body.aprobadoPor.trim()
+        aprobadoPor: null,
+        estadoAprobacion: 'PENDIENTE'
       },
       include: datosEquipo
     });
@@ -140,6 +140,7 @@ const actualizarMantencion = async (req, res) => {
       return res.status(400).json({ mensaje: errores.join(' ') });
     }
 
+    const cambiaCosto = Number(req.body.costoReparacion) !== Number(mantencion.costoReparacion);
     const mantencionEditada = await prisma.mantencion.update({
       where: { id },
       data: {
@@ -148,7 +149,7 @@ const actualizarMantencion = async (req, res) => {
         fechaEnvio: new Date(req.body.fechaEnvio),
         fechaRetornoEstimada: new Date(req.body.fechaRetornoEstimada),
         costoReparacion: Number(req.body.costoReparacion),
-        aprobadoPor: req.body.aprobadoPor.trim()
+        ...(cambiaCosto && { aprobadoPor: null, estadoAprobacion: 'PENDIENTE' })
       },
       include: datosEquipo
     });
@@ -158,6 +159,32 @@ const actualizarMantencion = async (req, res) => {
   } catch (error) {
     console.error('Error al editar la mantención:', error);
     res.status(500).json({ mensaje: 'No se pudo editar la mantención' });
+  }
+};
+
+const aprobarGastoMantencion = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ mensaje: 'El ID de la mantención no es válido.' });
+    }
+
+    const resultado = await prisma.mantencion.updateMany({
+      where: { id, estado: MANTENCION_ACTIVA, estadoAprobacion: 'PENDIENTE' },
+      data: { estadoAprobacion: 'APROBADA', aprobadoPor: req.usuario.rut }
+    });
+    if (resultado.count === 0) {
+      return res.status(409).json({ mensaje: 'La mantención no existe o su gasto ya fue autorizado.' });
+    }
+
+    const mantencion = await prisma.mantencion.findUnique({
+      where: { id },
+      include: datosEquipo
+    });
+    return res.status(200).json(agregarAtraso(mantencion));
+  } catch (error) {
+    console.error('Error al aprobar el gasto de mantención:', error);
+    return res.status(500).json({ mensaje: 'No se pudo autorizar el gasto.' });
   }
 };
 
@@ -180,6 +207,9 @@ const finalizarMantencion = async (req, res) => {
     }
     if (mantencion.estado !== MANTENCION_ACTIVA) {
       return res.status(400).json({ mensaje: 'Esta mantención ya fue finalizada.' });
+    }
+    if (mantencion.estadoAprobacion !== 'APROBADA') {
+      return res.status(409).json({ mensaje: 'El Gerente General debe autorizar el gasto antes de finalizar la mantención.' });
     }
 
     const equipo = await prisma.inventario.findUnique({ where: { id: mantencion.inventarioId } });
@@ -215,5 +245,6 @@ module.exports = {
   obtenerMantencion,
   registrarMantencion,
   actualizarMantencion,
+  aprobarGastoMantencion,
   finalizarMantencion
 };

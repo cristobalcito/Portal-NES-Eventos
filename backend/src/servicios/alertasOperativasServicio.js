@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const { calcularBloqueOperativo, detectarCrucesDelDia, extraerFechaClave } = require('./agendaOperativaServicio');
 const { MANTENCION_ACTIVA, estaAtrasada } = require('./estadoMantencion');
 
@@ -12,26 +12,21 @@ const formatoFecha = new Intl.DateTimeFormat('es-CL', {
 
 const detectarCruces = async (tx) => {
   const eventos = await tx.planEspecifico.findMany({
+    where: { estadoCotizacion: { not: 'CANCELADO' } },
     select: { idPE: true, fecha: true, descripcion: true, horario: true, personal: true },
     orderBy: { idPE: 'asc' }
   });
 
-  const porDia = new Map();
-  for (const evento of eventos) {
-    const dia = extraerFechaClave(evento.fecha);
-    if (!dia) continue;
-    if (!porDia.has(dia)) porDia.set(dia, []);
-    porDia.get(dia).push({ ...evento, bloque: calcularBloqueOperativo(evento) });
-  }
-
   const incidencias = [];
-  for (const eventosDelDia of porDia.values()) {
-    for (const { a, b, personalRepetido } of detectarCrucesDelDia(eventosDelDia)) {
-      let contenido = `Se cruzan «${a.descripcion}» (#${a.idPE}, ${a.bloque.textoBloqueo}) y ` +
-        `«${b.descripcion}» (#${b.idPE}, ${b.bloque.textoBloqueo}) el ${extraerFechaClave(a.fecha)}.`;
-      if (personalRepetido.length) contenido += ` Personal repetido: ${personalRepetido.join(', ')}.`;
-      incidencias.push({ claveIncidencia: `${a.idPE}:${b.idPE}`, razon: 'Cruce de agenda', contenido });
-    }
+  const eventosConBloque = eventos.map((evento) => ({
+    ...evento,
+    bloque: calcularBloqueOperativo(evento)
+  }));
+  for (const { a, b, personalRepetido } of detectarCrucesDelDia(eventosConBloque)) {
+    let contenido = `Se cruzan «${a.descripcion}» (#${a.idPE}, ${a.bloque.textoBloqueo}) y ` +
+      `«${b.descripcion}» (#${b.idPE}, ${b.bloque.textoBloqueo}) cerca del ${extraerFechaClave(a.fecha)}.`;
+    if (personalRepetido.length) contenido += ` Personal repetido: ${personalRepetido.join(', ')}.`;
+    incidencias.push({ claveIncidencia: `${a.idPE}:${b.idPE}`, razon: 'Cruce de agenda', contenido });
   }
   return incidencias;
 };

@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
-const prisma = require('../lib/prisma');
-const { getJwtSecret } = require('../lib/jwt');
+const prisma = require('../infraestructura/prisma');
+const { getJwtSecret } = require('../infraestructura/jwt');
 
 const autenticarToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -34,7 +34,8 @@ const autorizarRoles = (...rolesPermitidos) => {
         select: {
           gerenteGeneral: true,
           personalOperaciones: true,
-          personalEventual: true
+          personalEventual: true,
+          cliente: true
         },
       });
     } catch (error) {
@@ -51,10 +52,12 @@ const autorizarRoles = (...rolesPermitidos) => {
       if (especialidad === 'comercial') roles.push('COMERCIAL_OPERACIONES');
     }
     if (usuario?.personalEventual) roles.push('PERSONAL_EVENTUAL');
+    if (usuario?.cliente) roles.push('CLIENTE');
 
     if (!rolesPermitidos.some(rol => roles.includes(rol))) {
       return res.status(403).json({ error: 'No tienes permisos para realizar esta acción' });
     }
+    req.roles = roles;
     next();
   };
 };

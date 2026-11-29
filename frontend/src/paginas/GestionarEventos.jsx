@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import ModalAgregarEvento from '../components/ModalAgregarEvento.jsx';
-import ModalImportarEventos from '../components/ModalImportarEventos.jsx';
+import ModalAgregarEvento from '../componentes/ModalAgregarEvento.jsx';
+import ModalImportarEventos from '../componentes/ModalImportarEventos.jsx';
 import { notificarCambioAlertas } from '../servicios/alertasServicio.js';
+import { API_ROOT_URL as API_URL } from '../servicios/configuracionApi.js';
 
-export default function GestionarEventos() {
+export default function GestionarEventos({ rol }) {
   const [eventos, setEventos] = useState([]);
   const [eventoSeleccionado, setEventoSeleccionado] = useState(null);
   const [busqueda, setBusqueda] = useState('');
@@ -14,6 +15,8 @@ export default function GestionarEventos() {
   const [eliminando, setEliminando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState('');
   const [importarAbierto, setImportarAbierto] = useState(false);
+  const [reembolsandoId, setReembolsandoId] = useState(null);
+  const esGerenteGeneral = rol === 'GERENTE_GENERAL';
 
   // Estado para el modal de Asistencia
   const [eventoAsistencia, setEventoAsistencia] = useState(null);
@@ -21,7 +24,6 @@ export default function GestionarEventos() {
   const [guardandoAsistencia, setGuardandoAsistencia] = useState(false);
   const [errorAsistencia, setErrorAsistencia] = useState('');
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
   const obtenerHeadersAutorizados = () => ({
     'Content-Type': 'application/json',
     Authorization: `Bearer ${localStorage.getItem('token') || ''}`
@@ -68,7 +70,9 @@ export default function GestionarEventos() {
 
     const datos = await respuesta.json().catch(() => ({}));
     if (!respuesta.ok) {
-      throw new Error(datos.mensaje || 'No se pudo crear el evento');
+      const diagnostico = datos.diagnostico?.detalle;
+      const mensaje = datos.mensaje || 'No se pudo crear el evento';
+      throw new Error(diagnostico ? `${mensaje}: ${diagnostico}` : mensaje);
     }
 
     const nuevo = datos.datos || datos;
@@ -84,6 +88,28 @@ export default function GestionarEventos() {
   const mostrarMensaje = (texto, duracion = 3000) => {
     setMensajeExito(texto);
     setTimeout(() => setMensajeExito(''), duracion);
+  };
+
+  const reembolsarPago = async (pago) => {
+    if (!esGerenteGeneral || !window.confirm(`¿Registrar el reembolso simulado de $${Number(pago.monto).toLocaleString('es-CL')}? No se procesará una devolución real de dinero.`)) {
+      return;
+    }
+
+    setReembolsandoId(pago.id);
+    try {
+      const respuesta = await fetch(`${API_URL}/api/pagos/${pago.id}/reembolso`, {
+        method: 'PATCH',
+        headers: obtenerHeadersAutorizados()
+      });
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) throw new Error(datos.mensaje || 'No se pudo registrar el reembolso simulado.');
+      mostrarMensaje(datos.mensaje);
+      cargarEventos();
+    } catch (error) {
+      mostrarMensaje(error.message, 6000);
+    } finally {
+      setReembolsandoId(null);
+    }
   };
 
     const dialogoFueraDePlazo = React.useRef(null);
@@ -409,6 +435,7 @@ export default function GestionarEventos() {
               </div>
 
               <div style={{ fontSize: '16px', lineHeight: '1.6' }}>
+                <p style={{ margin: '5px 0' }}>Estado de cotización: {eventoSeleccionado.estadoCotizacion || 'COTIZADO'}</p>
                 <p style={{ margin: '5px 0' }}>Organizador(a) / Personal: {eventoSeleccionado.personal || 'No asignado'}</p>
                 <p style={{ margin: '5px 0' }}>Ubicación: {eventoSeleccionado.lugar || 'No especificado'}</p>
                 <p style={{ margin: '5px 0' }}>
@@ -435,6 +462,41 @@ export default function GestionarEventos() {
                     </span>
                   )}
                 </p>
+                {eventoSeleccionado.aprobacionFinalPor && (
+                  <p style={{ margin: '5px 0' }}>
+                    Aprobación final de Gerencia: {eventoSeleccionado.aprobacionFinalPor} · {eventoSeleccionado.aprobacionFinalEn
+                      ? new Date(eventoSeleccionado.aprobacionFinalEn).toLocaleString('es-CL')
+                      : ''}
+                  </p>
+                )}
+                {eventoSeleccionado.descuentoAprobadoPor && (
+                  <p style={{ margin: '5px 0' }}>
+                    Descuento aprobado por Gerencia General ({eventoSeleccionado.descuentoAprobadoPor}) · motivo: {eventoSeleccionado.motivoDescuento}
+                  </p>
+                )}
+                {eventoSeleccionado.pagos?.length > 0 && (
+                  <section style={{ marginTop: '18px' }}>
+                    <h3 style={{ margin: '0 0 8px' }}>Pagos registrados</h3>
+                    {eventoSeleccionado.pagos.map((pago) => (
+                      <div key={pago.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '8px 0', borderTop: '1px solid #ddd' }}>
+                        <span>
+                          {new Date(pago.fechaPago).toLocaleDateString('es-CL')} · ${Number(pago.monto).toLocaleString('es-CL')} · {pago.estado}
+                          {pago.simulado ? ' (simulado)' : ''}
+                        </span>
+                        {esGerenteGeneral && pago.estado === 'PAGADO' && (
+                          <button
+                            type="button"
+                            disabled={reembolsandoId === pago.id}
+                            onClick={() => reembolsarPago(pago)}
+                            style={{ border: '1px solid #b91c1c', borderRadius: '8px', padding: '6px 10px', color: '#b91c1c', background: 'white', cursor: 'pointer' }}
+                          >
+                            {reembolsandoId === pago.id ? 'Procesando...' : 'Registrar reembolso'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                )}
               </div>
             </>
           ) : (
@@ -517,6 +579,7 @@ export default function GestionarEventos() {
       <ModalAgregarEvento
         isOpen={modalAbierto}
         eventoInicial={eventoEditando}
+        puedeAprobarCotizacion={esGerenteGeneral}
         onClose={cerrarModal}
         onGuardar={eventoEditando ? editarEvento : crearEvento}
       />

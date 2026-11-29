@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { API_ROOT_URL as API_URL } from '../servicios/configuracionApi.js';
 import {
   CONFIG_CATALOGO,
   CONFIG_PLAN_ESPECIFICO
 } from '../utilidades/catalogoConstantes.js';
-import { obtenerRecursosHorarioServicio } from '../servicios/planEspecificoServicio.js';
+import {
+  obtenerOpcionesVehiculoServicio,
+  obtenerRecursosHorarioServicio
+} from '../servicios/planEspecificoServicio.js';
 
 const estadoInicial = {
   planBaseId: '',
+  motivoDescuento: '',
   descripcion: '',
   lugar: '',
   fecha: '',
@@ -51,6 +56,7 @@ const aHoraInput = (valor) => {
 // Arma el estado del formulario a partir de un evento existente
 const estadoDesdeEvento = (evento) => ({
   planBaseId: evento.planBaseId ? String(evento.planBaseId) : '',
+  motivoDescuento: evento.motivoDescuento || '',
   descripcion: evento.descripcion || '',
   lugar: evento.lugar || '',
   fecha: evento.fecha ? aFechaInput(evento.fecha) : '',
@@ -64,7 +70,13 @@ const estadoDesdeEvento = (evento) => ({
   horaVuelta: evento.horario ? aHoraInput(evento.horario.horaVuelta) : ''
 });
 
-export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoInicial = null }) {
+export default function ModalAgregarEvento({
+  isOpen,
+  onClose,
+  onGuardar,
+  eventoInicial = null,
+  puedeAprobarCotizacion = false
+}) {
   const esEdicion = Boolean(eventoInicial);
   const [formData, setFormData] = useState(estadoInicial);
   const [error, setError] = useState('');
@@ -80,11 +92,17 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
   const [planesBase, setPlanesBase] = useState([]);
   const [listaInventario, setListaInventario] = useState([]);
   const [equipamientoSeleccionado, setEquipamientoSeleccionado] = useState([]);
+  const [listaVehiculos, setListaVehiculos] = useState([]);
+  const [listaConductores, setListaConductores] = useState([]);
+  const [vehiculosSeleccionados, setVehiculosSeleccionados] = useState([]);
+  const [cargandoVehiculos, setCargandoVehiculos] = useState(false);
+  const [errorVehiculos, setErrorVehiculos] = useState('');
+  const [maxVehiculosSinCosto, setMaxVehiculosSinCosto] = useState(4);
+  const [costoVehiculoAdicional, setCostoVehiculoAdicional] = useState(50000);
   const [cargandoInventario, setCargandoInventario] = useState(false);
   const [errorInventario, setErrorInventario] = useState('');
   const [rangoPrecioPermitido, setRangoPrecioPermitido] = useState(null);
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   // Calcular la fecha mínima para creación (Hoy + 14 días)
   const obtenerFechaMinima = () => {
@@ -140,6 +158,43 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
     };
   }, [isOpen, formData.fecha, eventoInicial?.idPE, eventoInicial?.id]);
 
+  useEffect(() => {
+    if (!isOpen || !formData.fecha) return undefined;
+
+    let activa = true;
+    setCargandoVehiculos(true);
+    setErrorVehiculos('');
+    obtenerOpcionesVehiculoServicio(
+      formData.fecha,
+      eventoInicial?.idPE || eventoInicial?.id
+    )
+      .then((opciones) => {
+        if (!activa) return;
+        setListaVehiculos(Array.isArray(opciones?.vehiculos) ? opciones.vehiculos : []);
+        setListaConductores(Array.isArray(opciones?.conductores) ? opciones.conductores : []);
+        if (Number.isInteger(opciones?.maxVehiculosSinCosto)) {
+          setMaxVehiculosSinCosto(opciones.maxVehiculosSinCosto);
+        }
+        if (Number.isFinite(Number(opciones?.costoVehiculoAdicional))) {
+          setCostoVehiculoAdicional(Number(opciones.costoVehiculoAdicional));
+        }
+      })
+      .catch((errorCarga) => {
+        if (activa) {
+          setListaVehiculos([]);
+          setListaConductores([]);
+          setErrorVehiculos(errorCarga.message || 'No se pudo cargar la disponibilidad de vehículos.');
+        }
+      })
+      .finally(() => {
+        if (activa) setCargandoVehiculos(false);
+      });
+
+    return () => {
+      activa = false;
+    };
+  }, [isOpen, eventoInicial?.idPE, eventoInicial?.id, formData.fecha]);
+
   // Reiniciar (o precargar en modo edición) el formulario al abrir
   useEffect(() => {
     if (isOpen) {
@@ -157,13 +212,37 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
           cantidad: asignacion.cantidad
         }))
       );
+      setVehiculosSeleccionados(
+        (eventoInicial?.reservasVehiculos || []).map((reserva) => ({
+          vehiculoPatente: reserva.vehiculoPatente,
+          conductorRut: reserva.conductorRut
+        }))
+      );
       setRangoPrecioPermitido(null);
       setError('');
       setErrorInventario('');
+      setErrorVehiculos('');
       setGuardando(false);
       setAlertaRegla('');
     }
   }, [isOpen, eventoInicial]);
+
+  useEffect(() => {
+    if (!isOpen || !formData.planBaseId || planesBase.length === 0) return;
+
+    const plan = planesBase.find(
+      (item) => String(item.idPL || item.id || item.idPlan) === String(formData.planBaseId)
+    );
+    if (!plan) return;
+
+    const base = Math.round(Number(plan.costoBase || plan.precio || plan.costo || 0));
+    setRangoPrecioPermitido({
+      base,
+      min: Math.round(base * (1 - VARIACION_MAXIMA)),
+      max: Math.round(base * (1 + VARIACION_MAXIMA)),
+      porcentaje: VARIACION_MAXIMA * 100
+    });
+  }, [isOpen, formData.planBaseId, planesBase, VARIACION_MAXIMA]);
 
   if (!isOpen) return null;
 
@@ -198,6 +277,7 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
       setFormData((prev) => ({
         ...prev,
         planBaseId: selectedId,
+        motivoDescuento: '',
         costoTotal: costoBase.toString(),
         descripcion: desc ? desc.substring(0, MAX_CARACTERES) : prev.descripcion
       }));
@@ -286,6 +366,31 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
     setEquipamientoSeleccionado((prev) => prev.filter((item) => item.productoId !== idProducto));
   };
 
+  const agregarVehiculo = (patente) => {
+    if (!patente || vehiculosSeleccionados.some((item) => item.vehiculoPatente === patente)) return;
+    setVehiculosSeleccionados((actuales) => [
+      ...actuales,
+      { vehiculoPatente: patente, conductorRut: '' }
+    ]);
+  };
+
+  const cambiarConductorVehiculo = (patente, conductorRut) => {
+    setVehiculosSeleccionados((actuales) => actuales.map((item) =>
+      item.vehiculoPatente === patente ? { ...item, conductorRut } : item
+    ));
+  };
+
+  const removerVehiculo = (patente) => {
+    setVehiculosSeleccionados((actuales) =>
+      actuales.filter((item) => item.vehiculoPatente !== patente)
+    );
+  };
+
+  const obtenerConductoresDisponibles = (vehiculo) => listaConductores.filter((conductor) =>
+    conductor.licencias?.includes(vehiculo.tipoLicencia) &&
+    !conductor.diasOcupados?.includes(formData.fecha)
+  );
+
   const validar = () => {
     if (!formData.descripcion.trim()) return 'La descripción es obligatoria.';
     if (formData.descripcion.length > MAX_CARACTERES) return `La descripción no puede superar los ${MAX_CARACTERES} caracteres.`;
@@ -319,6 +424,8 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
 
     if (cargandoInventario) return 'Espera a que se cargue la disponibilidad de inventario.';
     if (errorInventario) return errorInventario;
+    if (cargandoVehiculos) return 'Espera a que se cargue la disponibilidad de vehículos.';
+    if (errorVehiculos) return errorVehiculos;
 
     for (const asignacion of equipamientoSeleccionado) {
       const recurso = listaInventario.find((item) => item.id === asignacion.productoId);
@@ -327,12 +434,42 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
         return `Sólo hay ${disponible} unidad(es) de ${recurso?.producto || 'este recurso'} disponibles para la fecha seleccionada.`;
       }
     }
+    const conductoresSeleccionados = vehiculosSeleccionados.map((vehiculo) => vehiculo.conductorRut);
+    if (vehiculosSeleccionados.some((seleccion) => {
+      const vehiculo = listaVehiculos.find((item) => item.patente === seleccion.vehiculoPatente);
+      return !vehiculo?.disponibleParaFecha;
+    })) {
+      return 'Uno de los vehículos seleccionados ya no está disponible para la fecha elegida.';
+    }
+    if (vehiculosSeleccionados.some((vehiculo) => !vehiculo.conductorRut)) {
+      return 'Selecciona un conductor para cada vehículo asignado.';
+    }
+    if (vehiculosSeleccionados.some((seleccion) => {
+      const vehiculo = listaVehiculos.find((item) => item.patente === seleccion.vehiculoPatente);
+      return !vehiculo || !obtenerConductoresDisponibles(vehiculo)
+        .some((conductor) => conductor.rut === seleccion.conductorRut);
+    })) {
+      return 'Uno de los conductores ya no está disponible o no tiene la licencia requerida.';
+    }
+    if (new Set(conductoresSeleccionados).size !== conductoresSeleccionados.length) {
+      return 'Cada vehículo debe tener un conductor distinto.';
+    }
 
     // Validación del ±25% respecto al Plan Base
     if (rangoPrecioPermitido) {
       if (costo < rangoPrecioPermitido.min || costo > rangoPrecioPermitido.max) {
         return `El precio ingresado excede el límite del ${rangoPrecioPermitido.porcentaje}% de variación sobre el Plan Base ($${rangoPrecioPermitido.base.toLocaleString('es-CL')} CLP). Rango permitido: $${rangoPrecioPermitido.min.toLocaleString('es-CL')} - $${rangoPrecioPermitido.max.toLocaleString('es-CL')} CLP.`;
       }
+      if (!puedeAprobarCotizacion && costo < rangoPrecioPermitido.base) {
+        return 'Solo el Gerente General puede aprobar un precio inferior al Plan Base.';
+      }
+      if (puedeAprobarCotizacion && costo < rangoPrecioPermitido.base && !formData.motivoDescuento.trim()) {
+        return 'Indica el motivo del descuento para su aprobación.';
+      }
+    }
+    if (eventoInicial && puedeAprobarCotizacion &&
+        costo < Number(eventoInicial.costoTotal) && !formData.motivoDescuento.trim()) {
+      return 'Indica el motivo del descuento para su aprobación.';
     }
 
     // Validación de horario (opcional, pero si se llena requiere orden lógico)
@@ -370,6 +507,7 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
 
     const datosEvento = {
       planBaseId: formData.planBaseId ? Number(formData.planBaseId) : null,
+      motivoDescuento: formData.motivoDescuento.trim(),
       descripcion: formData.descripcion.trim(),
       lugar: formData.lugar.trim(),
       fecha: unirFechaHora(formData.fecha, '12:00'),
@@ -379,6 +517,7 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
       clienteRut: formData.clienteRut.trim(),
       estadoCotizacion: formData.estadoCotizacion,
       equipamientos: equipamientoSeleccionado,
+      reservasVehiculos: vehiculosSeleccionados,
       horario: tieneHorario
         ? {
             horaSalida: unirFechaHora(formData.fecha, formData.horaSalida),
@@ -521,6 +660,21 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
                 style={inputStyle}
                 placeholder="Ej: 2500000"
               />
+              {puedeAprobarCotizacion && (
+                (rangoPrecioPermitido && Number(formData.costoTotal) < rangoPrecioPermitido.base) ||
+                (eventoInicial && Number(formData.costoTotal) < Number(eventoInicial.costoTotal))
+              ) && (
+                  <div style={{ marginTop: '10px' }}>
+                    <label style={labelStyle}>Motivo del descuento *</label>
+                    <textarea
+                      name="motivoDescuento"
+                      value={formData.motivoDescuento}
+                      onChange={handleChange}
+                      style={{ ...inputStyle, minHeight: '70px', resize: 'vertical' }}
+                      maxLength={500}
+                    />
+                  </div>
+                )}
             </div>
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Organizador / Encargado</label>
@@ -549,7 +703,12 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
                 style={inputStyle}
               >
                 <option value="COTIZADO">Cotizado</option>
-                <option value="CONFIRMADO">Confirmado</option>
+                <option
+                  value="CONFIRMADO"
+                  disabled={!puedeAprobarCotizacion && formData.estadoCotizacion !== 'CONFIRMADO'}
+                >
+                  Confirmado{!puedeAprobarCotizacion ? ' (requiere aprobación de Gerencia)' : ''}
+                </option>
                 <option value="EN_PREPARACION">En preparación</option>
                 <option value="EN_EJECUCION">En ejecución</option>
                 <option value="FINALIZADO">Finalizado</option>
@@ -607,6 +766,83 @@ export default function ModalAgregarEvento({ isOpen, onClose, onGuardar, eventoI
                 </div>
               )}
           </fieldset>
+
+            <fieldset style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '10px 15px', backgroundColor: '#fafafa' }}>
+              <legend style={{ ...labelStyle, padding: '0 5px', marginBottom: 0 }}>Asignar vehículos y conductores</legend>
+              {cargandoVehiculos && <p style={{ fontSize: '12px' }}>Consultando vehículos y conductores para la fecha...</p>}
+              {errorVehiculos && <p role="alert" style={{ color: '#b3261e', fontSize: '12px' }}>{errorVehiculos}</p>}
+              {!cargandoVehiculos && !errorVehiculos && (
+                <select
+                  onChange={(e) => {
+                    agregarVehiculo(e.target.value);
+                    e.target.value = '';
+                  }}
+                  style={{ ...inputStyle, marginBottom: '8px', fontSize: '13px' }}
+                  disabled={cargandoVehiculos}
+                >
+                  <option value="">-- Seleccionar vehículo disponible --</option>
+                  {listaVehiculos.map((vehiculo) => (
+                    <option
+                      key={vehiculo.patente}
+                      value={vehiculo.patente}
+                      disabled={!vehiculo.disponibleParaFecha ||
+                        vehiculosSeleccionados.some((seleccion) => seleccion.vehiculoPatente === vehiculo.patente)}
+                    >
+                      {vehiculo.patente} · {vehiculo.tipoAuto} · Licencia {vehiculo.tipoLicencia}
+                      {!vehiculo.disponibleParaFecha ? ' (no disponible)' : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {vehiculosSeleccionados.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {vehiculosSeleccionados.map((seleccion) => {
+                    const vehiculo = listaVehiculos.find((item) => item.patente === seleccion.vehiculoPatente);
+                    const conductores = vehiculo ? obtenerConductoresDisponibles(vehiculo) : [];
+                    return (
+                      <div
+                        key={seleccion.vehiculoPatente}
+                        style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) minmax(180px, 2fr) auto', gap: '8px', alignItems: 'center', fontSize: '12px', backgroundColor: '#fff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #eee' }}
+                      >
+                        <span>{seleccion.vehiculoPatente} · {vehiculo?.tipoAuto || 'Vehículo'}</span>
+                        <select
+                          value={seleccion.conductorRut}
+                          onChange={(e) => cambiarConductorVehiculo(seleccion.vehiculoPatente, e.target.value)}
+                          style={{ ...inputStyle, padding: '6px 8px', fontSize: '12px' }}
+                        >
+                          <option value="">-- Seleccionar conductor --</option>
+                          {conductores.map((conductor) => (
+                            <option
+                              key={conductor.rut}
+                              value={conductor.rut}
+                              disabled={vehiculosSeleccionados.some((otro) =>
+                                otro.vehiculoPatente !== seleccion.vehiculoPatente &&
+                                otro.conductorRut === conductor.rut
+                              )}
+                            >
+                              {conductor.nombre} ({conductor.rut})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => removerVehiculo(seleccion.vehiculoPatente)}
+                          style={{ backgroundColor: '#b3261e', color: '#fff', border: 'none', borderRadius: '4px', padding: '5px 8px', cursor: 'pointer', fontWeight: 'bold' }}
+                          aria-label={`Quitar vehículo ${seleccion.vehiculoPatente}`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {vehiculosSeleccionados.length > maxVehiculosSinCosto && (
+                <p style={{ color: '#8a4b00', fontSize: '12px', marginBottom: 0 }}>
+                  Los vehículos adicionales generan un recargo de ${costoVehiculoAdicional.toLocaleString('es-CL')} CLP cada uno y requieren autorización del Gerente General.
+                </p>
+              )}
+            </fieldset>
 
           <fieldset style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '10px 15px' }}>
             <legend style={{ ...labelStyle, padding: '0 5px', marginBottom: 0 }}>Horario (opcional)</legend>

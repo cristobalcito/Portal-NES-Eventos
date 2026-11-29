@@ -55,7 +55,6 @@ const extraerPersonal = (texto) => new Set(String(texto || '')
   .map((persona) => persona.trim().toLowerCase())
   .filter((persona) => persona && !['sin asignar', 'no asignado', 'no especificado'].includes(persona)));
 
-// El calendario compara los bloques ampliados solo entre eventos de un mismo día.
 export const detectarCrucesDelDia = (eventos) => {
   const cruces = [];
   for (let i = 0; i < eventos.length; i++) {

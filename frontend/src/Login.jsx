@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiUrl } from './servicios/configuracionApi.js';
 
 export default function Login({ onLoginSuccess, modoInicial = 'login', alVolverInicio }) {
   const [modo, setModo] = useState(modoInicial);
@@ -48,7 +49,7 @@ export default function Login({ onLoginSuccess, modoInicial = 'login', alVolverI
     setCargando(true);
 
     try {
-      const respuesta = await fetch('http://localhost:3000/api/auth/login', {
+      const respuesta = await fetch(apiUrl('auth/login'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -86,7 +87,7 @@ export default function Login({ onLoginSuccess, modoInicial = 'login', alVolverI
     setCargando(true);
 
     try {
-      const respuesta = await fetch('http://localhost:3000/api/auth/registro', {
+      const respuesta = await fetch(apiUrl('auth/registro'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

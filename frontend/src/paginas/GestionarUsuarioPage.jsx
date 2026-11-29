@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import ConfirmacionPagina from '../components/ConfirmacionPagina';
+import ConfirmacionPagina from '../componentes/ConfirmacionPagina';
 import {
   obtenerUsuarios,
   crearUsuario,

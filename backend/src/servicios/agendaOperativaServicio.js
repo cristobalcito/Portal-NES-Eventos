@@ -16,7 +16,15 @@ const extraerFechaClave = (valor) => {
     return valor.slice(0, 10);
   }
   const fecha = new Date(valor);
-  return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString().slice(0, 10);
+  if (Number.isNaN(fecha.getTime())) return null;
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zonaHoraria,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(fecha);
+  const valores = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
+  return `${valores.year}-${valores.month}-${valores.day}`;
 };
 
 const horaEnSantiago = (fecha, hora) => {
@@ -27,7 +35,11 @@ const horaEnSantiago = (fecha, hora) => {
 };
 
 const calcularBloqueOperativo = (evento) => {
-  const fecha = extraerFechaClave(evento.fecha) || '2026-01-01';
+  const fecha = typeof evento.fecha === 'string' && /^\d{4}-\d{2}-\d{2}/.test(evento.fecha)
+    ? evento.fecha.slice(0, 10)
+    : evento.fecha && !Number.isNaN(new Date(evento.fecha).getTime())
+    ? new Date(evento.fecha).toISOString().slice(0, 10)
+    : '2026-01-01';
   const salida = evento.horario?.horaSalida;
   const regreso = evento.horario?.horaVuelta || evento.horario?.horaLlegada;
   let inicioBase = new Date(salida);
@@ -50,12 +62,27 @@ const calcularBloqueOperativo = (evento) => {
   };
 };
 
+const obtenerFechasBloqueadas = (evento) => {
+  const bloque = calcularBloqueOperativo(evento);
+  const fechaInicio = extraerFechaClave(bloque.inicioBloqueo);
+  const fechaFin = extraerFechaClave(new Date(bloque.finBloqueo.getTime() - 1));
+  if (!fechaInicio || !fechaFin) return [];
+
+  const fechas = [];
+  const cursor = new Date(`${fechaInicio}T12:00:00.000Z`);
+  const limite = new Date(`${fechaFin}T12:00:00.000Z`);
+  while (cursor <= limite) {
+    fechas.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return fechas;
+};
+
 const extraerPersonal = (texto) => new Set(String(texto || '')
   .split(/[,;/]+/)
   .map((persona) => persona.trim().toLowerCase())
   .filter((persona) => persona && !['sin asignar', 'no asignado', 'no especificado'].includes(persona)));
 
-// El calendario compara los bloques ampliados solo entre eventos de un mismo día.
 const detectarCrucesDelDia = (eventos) => {
   const cruces = [];
   for (let i = 0; i < eventos.length; i++) {
@@ -72,4 +99,9 @@ const detectarCrucesDelDia = (eventos) => {
   return cruces;
 };
 
-module.exports = { calcularBloqueOperativo, detectarCrucesDelDia, extraerFechaClave };
+module.exports = {
+  calcularBloqueOperativo,
+  detectarCrucesDelDia,
+  extraerFechaClave,
+  obtenerFechasBloqueadas
+};
