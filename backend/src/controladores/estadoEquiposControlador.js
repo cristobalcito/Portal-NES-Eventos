@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 
 // Arma un código legible a partir del id: 7 -> "EQ-007"
 const crearCodigo = (id) => `EQ-${String(id).padStart(3, '0')}`;

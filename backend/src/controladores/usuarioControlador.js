@@ -3,10 +3,43 @@ var prisma = new PrismaClient();
 var bcrypt = require('bcrypt');
 var { normalizarRut } = require('../servicios/rutServicio');
 
-const ROLES_INTERNOS_PERMITIDOS = ['JEFE_DE_OPERACIONES', 'PRODUCCION', 'COMERCIAL'];
+const ROLES_PERMITIDOS = [
+  'GERENTE_GENERAL',
+  'PERSONAL_OPERACIONES',
+  'CLIENTE',
+  'PERSONAL_EVENTUAL'
+];
+const ESPECIALIDADES_OPERACIONES = ['jefe', 'produccion', 'comercial'];
 
 var obtenerUsuarios = async (req, res) => {
   try {
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+
+    if (esJefeOperaciones) {
+      const personalEventual = await prisma.personalEventual.findMany({
+        include: {
+          usuario: {
+            select: { rut: true, nombre: true, email: true }
+          }
+        }
+      });
+
+      const usuariosFormateados = personalEventual.map((persona) => ({
+        rut: persona.usuario.rut,
+        nombre: persona.usuario.nombre,
+        email: persona.usuario.email,
+        rol: 'PERSONAL_EVENTUAL',
+        personalEventual: { rut: persona.rut }
+      }));
+
+      return res.status(200).json({
+        exito: true,
+        datos: usuariosFormateados
+      });
+    }
+
     var usuarios = await prisma.usuario.findMany({
       include: {
         gerenteGeneral: true,
@@ -22,9 +55,7 @@ var obtenerUsuarios = async (req, res) => {
       if (usuario.gerenteGeneral && (!Array.isArray(usuario.gerenteGeneral) || usuario.gerenteGeneral.length > 0)) {
         rol = 'GERENTE_GENERAL';
       } else if (usuario.personalOperaciones && (!Array.isArray(usuario.personalOperaciones) || usuario.personalOperaciones.length > 0)) {
-        // Si tiene uno de los 3 cargos en especialidad, devolvemos ese rol; si es antiguo, devolvemos PERSONAL_OPERACIONES
-        const esp = usuario.personalOperaciones.especialidad;
-        rol = ROLES_INTERNOS_PERMITIDOS.includes(esp) ? esp : 'PERSONAL_OPERACIONES';
+        rol = 'PERSONAL_OPERACIONES';
       } else if (usuario.cliente && (!Array.isArray(usuario.cliente) || usuario.cliente.length > 0)) {
         rol = 'CLIENTE';
       } else if (usuario.personalEventual && (!Array.isArray(usuario.personalEventual) || usuario.personalEventual.length > 0)) {
@@ -35,7 +66,10 @@ var obtenerUsuarios = async (req, res) => {
 
       return {
         ...usuarioSinPassword,
-        rol: rol
+        rol,
+        ...(usuario.personalOperaciones && {
+          especialidad: usuario.personalOperaciones.especialidad
+        })
       };
     });
 
@@ -54,7 +88,7 @@ var obtenerUsuarios = async (req, res) => {
 
 var crearUsuario = async (req, res) => {
   try {
-    var { rut, nombre, email, password, rol } = req.body;
+    var { rut, nombre, email, password, rol, especialidad, fono } = req.body;
 
     // 1. Validar y normalizar el RUT
     var rutValido = normalizarRut(rut);
@@ -72,11 +106,24 @@ var crearUsuario = async (req, res) => {
       });
     }
 
-    // Validar obligatoriamente uno de los 3 roles requeridos
-    if (!rol || !ROLES_INTERNOS_PERMITIDOS.includes(rol)) {
+    if (!ROLES_PERMITIDOS.includes(rol)) {
       return res.status(400).json({
         exito: false,
-        mensaje: 'Debe seleccionar obligatoriamente uno de los roles permitidos: Jefe de Operaciones, Producción o Comercial.'
+        mensaje: 'Debe seleccionar un tipo de usuario válido.'
+      });
+    }
+
+    if (rol === 'PERSONAL_OPERACIONES' && !ESPECIALIDADES_OPERACIONES.includes(especialidad)) {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'Debe seleccionar una especialidad válida para Personal de Operaciones.'
+      });
+    }
+
+    if (rol === 'CLIENTE' && (typeof fono !== 'string' || !fono.trim())) {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'El teléfono es obligatorio para crear un cliente.'
       });
     }
 
@@ -100,24 +147,30 @@ var crearUsuario = async (req, res) => {
     // 3. Encriptar contraseña
     var hashedPassword = await bcrypt.hash(password, 10);
 
-    // 4. Guardar en Usuario y vincular en PersonalOperaciones usando especialidad como rol
+    // Crear el perfil correspondiente al tipo de usuario seleccionado.
     var nuevoUsuario = await prisma.$transaction(async (tx) => {
       var usuario = await tx.usuario.create({
         data: {
           rut: rutValido,
-          nombre: nombre,
-          email: email,
+          nombre: nombre.trim(),
+          email: email.trim().toLowerCase(),
           password: hashedPassword
         }
       });
 
-      await tx.personalOperaciones.create({
-        data: {
-          rut: rutValido,
-          especialidad: rol,
-          fono: ''
-        }
-      });
+      if (rol === 'GERENTE_GENERAL') {
+        await tx.gerenteGeneral.create({ data: { rut: rutValido } });
+      } else if (rol === 'PERSONAL_OPERACIONES') {
+        await tx.personalOperaciones.create({
+          data: { rut: rutValido, especialidad, fono: '' }
+        });
+      } else if (rol === 'CLIENTE') {
+        await tx.cliente.create({
+          data: { rut: rutValido, fono: fono.trim() }
+        });
+      } else {
+        await tx.personalEventual.create({ data: { rut: rutValido } });
+      }
 
       return usuario;
     });
@@ -125,7 +178,13 @@ var crearUsuario = async (req, res) => {
     return res.status(201).json({
       exito: true,
       mensaje: 'Usuario creado exitosamente.',
-      datos: { rut: nuevoUsuario.rut, nombre: nuevoUsuario.nombre, email: nuevoUsuario.email, rol: rol }
+      datos: {
+        rut: nuevoUsuario.rut,
+        nombre: nuevoUsuario.nombre,
+        email: nuevoUsuario.email,
+        rol,
+        ...(rol === 'PERSONAL_OPERACIONES' && { especialidad })
+      }
     });
 
   } catch (error) {
@@ -137,7 +196,7 @@ var crearUsuario = async (req, res) => {
 var modificarUsuario = async (req, res) => {
   try {
     var { rut } = req.params;
-    var { nombre, email, password, nuevoRol, nuevoRut } = req.body;
+    var { nombre, email, password, nuevoRol, nuevoRut, especialidad, fono } = req.body;
 
     var usuarioExiste = await prisma.usuario.findUnique({
       where: { rut: rut },
@@ -156,6 +215,28 @@ var modificarUsuario = async (req, res) => {
       });
     }
 
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+    if (esJefeOperaciones && !usuarioExiste.personalEventual) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones solo puede modificar cuentas de Personal Eventual.'
+      });
+    }
+    if (esJefeOperaciones && nuevoRol) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones no puede cambiar el rol de una cuenta.'
+      });
+    }
+    if (esJefeOperaciones && nuevoRut && nuevoRut !== rut) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'Solo el Gerente General puede cambiar el RUT de una cuenta.'
+      });
+    }
+
     if (email && email !== usuarioExiste.email) {
       var emailOcupado = await prisma.usuario.findUnique({ where: { email: email } });
       if (emailOcupado) {
@@ -170,10 +251,23 @@ var modificarUsuario = async (req, res) => {
       }
     }
 
-    if (nuevoRol && !ROLES_INTERNOS_PERMITIDOS.includes(nuevoRol) && nuevoRol !== 'GERENTE_GENERAL') {
+    if (nuevoRol && !ROLES_PERMITIDOS.includes(nuevoRol)) {
       return res.status(400).json({
         exito: false,
         mensaje: 'El rol seleccionado no es válido.'
+      });
+    }
+    if (nuevoRol === 'PERSONAL_OPERACIONES' &&
+        !ESPECIALIDADES_OPERACIONES.includes(especialidad || usuarioExiste.personalOperaciones?.especialidad)) {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'Debe seleccionar una especialidad válida para Personal de Operaciones.'
+      });
+    }
+    if (nuevoRol === 'CLIENTE' && !usuarioExiste.cliente && (typeof fono !== 'string' || !fono.trim())) {
+      return res.status(400).json({
+        exito: false,
+        mensaje: 'El teléfono es obligatorio para asignar el tipo Cliente.'
       });
     }
 
@@ -181,10 +275,8 @@ var modificarUsuario = async (req, res) => {
     var rolFinal = 'SIN_ROL';
 
     if (usuarioExiste.gerenteGeneral) rolFinal = 'GERENTE_GENERAL';
-    else if (usuarioExiste.personalOperaciones) {
-      const esp = usuarioExiste.personalOperaciones.especialidad;
-      rolFinal = ROLES_INTERNOS_PERMITIDOS.includes(esp) ? esp : 'PERSONAL_OPERACIONES';
-    } else if (usuarioExiste.cliente) rolFinal = 'CLIENTE';
+    else if (usuarioExiste.personalOperaciones) rolFinal = 'PERSONAL_OPERACIONES';
+    else if (usuarioExiste.cliente) rolFinal = 'CLIENTE';
     else if (usuarioExiste.personalEventual) rolFinal = 'PERSONAL_EVENTUAL';
 
     if (nuevoRol) {
@@ -217,14 +309,23 @@ var modificarUsuario = async (req, res) => {
       if (nuevoRol || (nuevoRut && nuevoRut !== rut)) {
         if (rolFinal === 'GERENTE_GENERAL') {
           await tx.gerenteGeneral.create({ data: { rut: rutFinal } });
-        } else if (ROLES_INTERNOS_PERMITIDOS.includes(rolFinal)) {
+        } else if (rolFinal === 'PERSONAL_OPERACIONES') {
           await tx.personalOperaciones.create({
             data: {
               rut: rutFinal,
-              especialidad: rolFinal,
+              especialidad: especialidad || usuarioExiste.personalOperaciones?.especialidad || 'produccion',
               fono: ''
             }
           });
+        } else if (rolFinal === 'CLIENTE') {
+          await tx.cliente.create({
+            data: {
+              rut: rutFinal,
+              fono: fono?.trim() || usuarioExiste.cliente?.fono || ''
+            }
+          });
+        } else if (rolFinal === 'PERSONAL_EVENTUAL') {
+          await tx.personalEventual.create({ data: { rut: rutFinal } });
         }
       }
     });
@@ -236,7 +337,10 @@ var modificarUsuario = async (req, res) => {
         rut: rutFinal,
         nombre: nombre || usuarioExiste.nombre,
         email: email || usuarioExiste.email,
-        rol: rolFinal
+        rol: rolFinal,
+        ...(rolFinal === 'PERSONAL_OPERACIONES' && {
+          especialidad: especialidad || usuarioExiste.personalOperaciones?.especialidad || 'produccion'
+        })
       }
     });
   } catch (error) {
@@ -252,9 +356,22 @@ var eliminarUsuario = async (req, res) => {
   try {
     var { rut } = req.params;
 
-    var usuarioExiste = await prisma.usuario.findUnique({ where: { rut: rut } });
+    var usuarioExiste = await prisma.usuario.findUnique({
+      where: { rut: rut },
+      include: { personalEventual: true }
+    });
     if (!usuarioExiste) {
       return res.status(404).json({ exito: false, mensaje: 'El usuario a eliminar no existe.' });
+    }
+
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+    if (esJefeOperaciones && !usuarioExiste.personalEventual) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones solo puede eliminar cuentas de Personal Eventual.'
+      });
     }
 
     await prisma.$transaction([

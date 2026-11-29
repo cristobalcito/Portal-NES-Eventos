@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
-const prisma = require('../lib/prisma');
-const { getJwtSecret } = require('../lib/jwt');
+const prisma = require('../infraestructura/prisma');
+const { getJwtSecret } = require('../infraestructura/jwt');
 
 const autenticarToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -31,7 +31,12 @@ const autorizarRoles = (...rolesPermitidos) => {
     try {
       usuario = await prisma.usuario.findUnique({
         where: { rut: req.usuario.rut },
-        select: { gerenteGeneral: true, personalOperaciones: true },
+        select: {
+          gerenteGeneral: true,
+          personalOperaciones: true,
+          personalEventual: true,
+          cliente: true
+        },
       });
     } catch (error) {
       return next(error);
@@ -39,11 +44,20 @@ const autorizarRoles = (...rolesPermitidos) => {
 
     const roles = [];
     if (usuario?.gerenteGeneral) roles.push('GERENTE_GENERAL');
-    if (usuario?.personalOperaciones) roles.push('PERSONAL_OPERACIONES');
+    if (usuario?.personalOperaciones) {
+      roles.push('PERSONAL_OPERACIONES');
+      const especialidad = usuario.personalOperaciones.especialidad?.trim().toLowerCase();
+      if (especialidad === 'jefe') roles.push('JEFE_OPERACIONES');
+      if (especialidad === 'produccion') roles.push('PRODUCCION_OPERACIONES');
+      if (especialidad === 'comercial') roles.push('COMERCIAL_OPERACIONES');
+    }
+    if (usuario?.personalEventual) roles.push('PERSONAL_EVENTUAL');
+    if (usuario?.cliente) roles.push('CLIENTE');
 
     if (!rolesPermitidos.some(rol => roles.includes(rol))) {
       return res.status(403).json({ error: 'No tienes permisos para realizar esta acción' });
     }
+    req.roles = roles;
     next();
   };
 };

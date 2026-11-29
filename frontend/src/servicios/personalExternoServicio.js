@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API_ROOT_URL as API_URL } from './configuracionApi.js';
 
 export async function obtenerCurriculumServicio(rut, vista = false) {
   const consulta = vista ? '?vista=1' : '';

@@ -1,0 +1,4 @@
+module.exports = {
+  MAX_VEHICULOS_SIN_COSTO: 4,
+  COSTO_VEHICULO_ADICIONAL: 50000
+};

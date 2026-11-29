@@ -1,3 +1,3 @@
 # Portal-NES-Eventos
 
-recordar usar npm install
+Portal web creado para asistir las operaciones de NES Eventos.

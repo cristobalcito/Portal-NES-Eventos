@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { autenticarToken } = require('../middlewares/auth');
+const { autenticarToken, autorizarRoles } = require('../middlewares/auth');
+const { permitirGestionOperativa } = require('../middlewares/permisosOperativos');
+const editarEvento = [autenticarToken, autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES', 'PRODUCCION_OPERACIONES', 'COMERCIAL_OPERACIONES')];
+const reprogramarEvento = [autenticarToken, autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES')];
 const {
   crearPlanEspecifico,
   modificarPlanEspecifico,
@@ -17,17 +20,17 @@ router.get('/', autenticarToken, obtenerPlanesEspecificos);
 router.get('/recursos', autenticarToken, obtenerRecursosHorario);
 
 // POST /api/planes-especificos
-router.post('/', crearPlanEspecifico);
+router.post('/', ...permitirGestionOperativa, crearPlanEspecifico);
 
 // PUT /api/planes-especificos/:idPE
-router.put('/:idPE', modificarPlanEspecifico);
+router.put('/:idPE', ...reprogramarEvento, modificarPlanEspecifico);
 
 // DELETE /api/planes-especificos/:idPE
-router.delete('/:idPE', eliminarPlanEspecifico);
+router.delete('/:idPE', ...permitirGestionOperativa, eliminarPlanEspecifico);
 
 
-router.put('/:id/ajustar-asistentes', ajustarAsistentes);
+router.put('/:id/ajustar-asistentes', ...editarEvento, ajustarAsistentes);
 
-router.put('/:id/reprogramar-fecha', reprogramarFecha);
+router.put('/:id/reprogramar-fecha', ...reprogramarEvento, reprogramarFecha);
 
 module.exports = router;

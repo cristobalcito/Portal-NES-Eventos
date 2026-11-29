@@ -1,5 +1,5 @@
 
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const { generarAlertasLogisticas } = require('../servicios/alertasServicio');
 const { TIPOS_OPERATIVOS, actualizarAlertasOperativas } = require('../servicios/alertasOperativasServicio');
 
@@ -39,25 +39,54 @@ const listarAlertasOperativas = async () => {
   }
 };
 
+const TIPO_ASIGNACION_PERSONAL = 'ASIGNACION_PERSONAL_';
+
 // GET /api/alertas
 const obtenerAlertas = async (req, res) => {
   res.set('Cache-Control', 'no-store');
 
   try {
-    const [recordatorios, operativas] = await Promise.all([
-      listarRecordatoriosLogisticos(),
-      listarAlertasOperativas()
-    ]);
-    const alertas = [...recordatorios, ...operativas.datos].sort((a, b) =>
-      Number(Boolean(a.resueltaEn)) - Number(Boolean(b.resueltaEn)) ||
-      b.creadaEn - a.creadaEn || b.idAL - a.idAL
-    );
+    const usuario = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: { personalEventual: { select: { rut: true } } }
+    });
+    const esPersonalEventual = Boolean(usuario?.personalEventual);
+    let alertas;
+    let aviso;
+
+    if (esPersonalEventual) {
+      alertas = await prisma.alerta.findMany({
+        where: {
+          personalEventualRut: req.usuario.rut,
+          tipo: { startsWith: TIPO_ASIGNACION_PERSONAL },
+          planEspecificoId: { not: null }
+        },
+        select: {
+          ...camposAlerta,
+          planEspecificoId: true,
+          planEspecifico: {
+            select: { idPE: true, descripcion: true, fecha: true, lugar: true }
+          }
+        },
+        orderBy: { creadaEn: 'desc' }
+      });
+    } else {
+      const [recordatorios, operativas] = await Promise.all([
+        listarRecordatoriosLogisticos(),
+        listarAlertasOperativas()
+      ]);
+      alertas = [...recordatorios, ...operativas.datos].sort((a, b) =>
+        Number(Boolean(a.resueltaEn)) - Number(Boolean(b.resueltaEn)) ||
+        b.creadaEn - a.creadaEn || b.idAL - a.idAL
+      );
+      aviso = operativas.aviso;
+    }
 
     return res.status(200).json({
       success: true,
       total: alertas.length,
       datos: alertas,
-      aviso: operativas.aviso
+      aviso
     });
   } catch (error) {
     console.error('Error al obtener alertas:', error);
@@ -81,13 +110,33 @@ const marcarAlertaLeida = async (req, res) => {
       });
     }
 
+    const usuario = await prisma.usuario.findUnique({
+      where: { rut: req.usuario.rut },
+      select: { personalEventual: { select: { rut: true } } }
+    });
+    const esPersonalEventual = Boolean(usuario?.personalEventual);
+    const filtrosPermitidos = esPersonalEventual
+      ? [
+          {
+            personalEventualRut: req.usuario.rut,
+            tipo: { startsWith: TIPO_ASIGNACION_PERSONAL },
+            planEspecificoId: { not: null }
+          }
+        ]
+      : [
+          {
+            tipo: TIPO_LOGISTICO,
+            planEspecificoId: { not: null }
+          },
+          {
+            tipo: { in: TIPOS_OPERATIVOS }
+          }
+        ];
+
     const resultado = await prisma.alerta.updateMany({
       where: {
         idAL: id,
-        OR: [
-          { tipo: TIPO_LOGISTICO, planEspecificoId: { not: null } },
-          { tipo: { in: TIPOS_OPERATIVOS } }
-        ]
+        OR: filtrosPermitidos
       },
       data: {
         leida: true

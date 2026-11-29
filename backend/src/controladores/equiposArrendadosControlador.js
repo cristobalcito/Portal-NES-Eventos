@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const { normalizarRut } = require('../servicios/rutServicio');
 
 const CARPETA_GARANTIAS = path.join(__dirname, '..', '..', 'uploads', 'garantias');

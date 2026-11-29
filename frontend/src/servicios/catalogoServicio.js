@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:3000/api'; 
+import { API_BASE_URL } from './configuracionApi.js';
 
 export async function obtenerPlanesBaseServicio() {
   const respuesta = await fetch(`${API_BASE_URL}/catalogo/planes-base`);

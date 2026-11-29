@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Login from './Login';
-import InicioPagina from './pages/InicioPagina.jsx';
-import CatalogoPagina from './pages/CatalogoPagina.jsx';
-import GestionarEventos from './pages/GestionarEventos.jsx';
-import InventarioPage from './pages/InventarioPage.jsx';
-import PersonalPagina from './pages/PersonalPagina.jsx';
-import GestionUsuarios from './pages/GestionarUsuarioPage.jsx';
-import HorarioCompartidoPagina from './pages/HorarioCompartidoPagina.jsx';
-import Sidebar from './components/SidebarComponente.jsx';
-import MantencionesPagina from './pages/MantencionesPagina.jsx';
-import EquiposArrendadosPagina from './pages/EquiposArrendadosPagina.jsx';
-import CampanaAlertas from './components/CampanaAlertas.jsx';
+import InicioPagina from './paginas/InicioPagina.jsx';
+import CatalogoPagina from './paginas/CatalogoPagina.jsx';
+import GestionarEventos from './paginas/GestionarEventos.jsx';
+import EstadoEquiposPagina from './paginas/EstadoEquiposPagina.jsx';
+import InventarioPage from './paginas/InventarioPage.jsx';
+import PersonalPagina from './paginas/PersonalPagina.jsx';
+import GestionUsuarios from './paginas/GestionarUsuarioPage.jsx';
+import HorarioCompartidoPagina from './paginas/HorarioCompartidoPagina.jsx';
+import Sidebar from './componentes/SidebarComponente.jsx';
+import EquiposArrendadosPagina from './paginas/EquiposArrendadosPagina.jsx';
+import CampanaAlertas from './componentes/CampanaAlertas.jsx';
+import VehiculoPagina from './paginas/vehiculoPagina.jsx';
+import MisTrabajosPagina from './paginas/MisTrabajosPagina.jsx';
+import MisEventosClientePagina from './paginas/MisEventosClientePagina.jsx';
+import { rutasRestringidasPersonalEventual } from './utilidades/permisosNavegacion.js';
 
 const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
     const extraerDeObjeto = (obj) => {
@@ -45,10 +49,10 @@ const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
             if (desdeToken) return desdeToken;
         }
     } catch {
-        return rolRespaldo || 'GERENTE_GENERAL';
+        return rolRespaldo;
     }
 
-    return rolRespaldo || 'GERENTE_GENERAL';
+    return rolRespaldo;
 };
 
 const obtenerExpiracionToken = (token) => {
@@ -200,6 +204,13 @@ function App() {
         rut: rutDetectado,
     };
 
+    const especialidad = rolDetectado === 'PERSONAL_OPERACIONES'
+        ? usuario.personalOperaciones?.especialidad?.trim().toLowerCase()
+        : null;
+    const esJefeOperaciones = rolDetectado === 'PERSONAL_OPERACIONES' && especialidad === 'jefe';
+    const puedeGestionarFichasYPlanes = rolDetectado === 'GERENTE_GENERAL' || especialidad === 'jefe';
+    const puedeVerCampana = puedeGestionarFichasYPlanes || especialidad === 'produccion' || rolDetectado === 'PERSONAL_EVENTUAL';
+
     const propsDeNavegacion = {
         rutaActiva: seccionActual,
         alSeleccionar: setSeccionActual,
@@ -209,12 +220,24 @@ function App() {
         soloLectura: esCliente,
     };
 
-    const rutasPermitidasCliente = ['/home', '/horario', '/horario-compartido', '/catalogo'];
+    const rutasPermitidasCliente = ['/home', '/horario', '/horario-compartido', '/catalogo', '/mis-eventos-cliente'];
     const rutaEfectiva = esCliente && !rutasPermitidasCliente.includes(seccionActual)
         ? '/home'
         : seccionActual;
 
     const renderVistaCentral = () => {
+        if (
+            rolDetectado === 'PERSONAL_EVENTUAL' &&
+            rutasRestringidasPersonalEventual.has(seccionActual)
+        ) {
+            return (
+                <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                    <h2>Acceso Denegado</h2>
+                    <p>Esta sección no está disponible para el personal eventual.</p>
+                </div>
+            );
+        }
+
         switch (rutaEfectiva) {
             case '/eventos':
                 return <GestionarEventos {...propsDeNavegacion} />;
@@ -222,19 +245,53 @@ function App() {
             case '/horario-compartido':
                 return <HorarioCompartidoPagina {...propsDeNavegacion} />;
             case '/personal':
-                return <PersonalPagina {...propsDeNavegacion} />;
-            case '/inventario':
-                return <InventarioPage {...propsDeNavegacion} />;
-            case '/usuarios':
-                if (rolDetectado !== 'GERENTE_GENERAL') {
+                return <PersonalPagina {...propsDeNavegacion} puedeEditarFicha={puedeGestionarFichasYPlanes} />;
+            case '/mis-trabajos':
+                if (rolDetectado !== 'PERSONAL_EVENTUAL') {
                     return (
                         <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
                             <h2>Acceso Denegado</h2>
-                            <p>Esta sección está reservada exclusivamente para el Gerente General.</p>
+                            <p>Esta sección está reservada exclusivamente para el personal eventual.</p>
                         </div>
                     );
                 }
-                return <GestionUsuarios {...propsDeNavegacion} />;
+                return <MisTrabajosPagina {...propsDeNavegacion} />;
+            case '/mis-eventos-cliente':
+                if (!esCliente) {
+                    return (
+                        <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                            <h2>Acceso Denegado</h2>
+                            <p>Esta sección está reservada exclusivamente para clientes.</p>
+                        </div>
+                    );
+                }
+                return <MisEventosClientePagina />;
+            case '/estado-equipos':
+            case '/mantenciones':
+                return (
+                    <EstadoEquiposPagina
+                        vistaInicial={seccionActual === '/mantenciones' ? 'mantenciones' : 'estado'}
+                    />
+                );
+            case '/inventario':
+                return <InventarioPage />;
+            case '/vehiculos':
+                return <VehiculoPagina {...propsDeNavegacion} />;
+            case '/usuarios':
+                if (rolDetectado !== 'GERENTE_GENERAL' && !esJefeOperaciones) {
+                    return (
+                        <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                            <h2>Acceso Denegado</h2>
+                            <p>Esta sección está reservada para Gerencia General y el Jefe de Operaciones.</p>
+                        </div>
+                    );
+                }
+                return (
+                    <GestionUsuarios
+                        {...propsDeNavegacion}
+                        soloContratarPersonalEventual={esJefeOperaciones}
+                    />
+                );
             case '/home':
                 return (
                     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif', maxWidth: '1200px', margin: '0 auto' }}>
@@ -242,12 +299,9 @@ function App() {
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '0.4rem' }}>
                                     <h1 style={{ color: '#523354', margin: 0, fontSize: '1.75rem' }}>Portal NES Eventos</h1>
-                                    <span style={{ backgroundColor: '#f3e8ff', color: '#523354', padding: '3px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: '700' }}>
-                                        {rolDetectado}
-                                    </span>
                                 </div>
                                 <p style={{ margin: '0 0 8px 0', color: '#334155', fontSize: '1.05rem' }}>
-                                    Bienvenido, <strong>{usuario.nombre || usuario.Nombre || 'Usuario'}</strong>
+                                    Bienvenid@, <strong>{usuario.nombre || usuario.Nombre || 'Usuario'}</strong>
                                 </p>
                                 <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.85rem', color: '#64748b', flexWrap: 'wrap' }}>
                                     <span><strong>RUT:</strong> {rutDetectado}</span>
@@ -267,13 +321,11 @@ function App() {
                         </div>
                     </div>
                 );
-            case '/mantenciones':
-                return <MantencionesPagina {...propsDeNavegacion} />;
             case '/arrendados':
                 return <EquiposArrendadosPagina {...propsDeNavegacion} />;
             case '/catalogo':
             default:
-                return <CatalogoPagina {...propsDeNavegacion} />;
+                return <CatalogoPagina {...propsDeNavegacion} puedeGestionarPlanes={puedeGestionarFichasYPlanes} />;
         }
     };
 
@@ -281,7 +333,7 @@ function App() {
         <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
             <Sidebar {...propsDeNavegacion} usuario={usuarioNormalizado} />
             <main style={{ flex: 1, minWidth: 0 }}>
-                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES'].includes(rolDetectado) && (
+                {puedeVerCampana && (
                     <CampanaAlertas />
                 )}
 

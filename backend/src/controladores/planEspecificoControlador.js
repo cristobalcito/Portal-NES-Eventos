@@ -6,6 +6,7 @@ const {
   evaluarReprogramacionFecha
 } = require('../utilidades/reglasEvento');
 const { obtenerAsignacionesParaFecha, obtenerRangoFecha } = require('../servicios/disponibilidadInventarioEvento');
+const { obtenerFechasBloqueadas } = require('../servicios/agendaOperativaServicio');
 
 // Función auxiliar para validar el orden lógico del horario (opcional, pero si se envía debe cumplir Salida < Llegada < Vuelta)
 const validarHorarioEvento = (horario) => {
@@ -66,49 +67,70 @@ const obtenerPlanesEspecificos = async (req, res, next) => {
     }
 
     const planes = await prisma.planEspecifico.findMany({
+      where: {
+        estadoCotizacion: { not: 'CANCELADO' },
+        ...(esPersonalEventual && !esPersonalInterno && {
+          asignaciones: { some: { personalRut: req.usuario.rut } }
+        })
+      },
       include: {
         horario: true,
-        planBase: true
+        planBase: esPersonalEventual && !esPersonalInterno ? false : true,
+        ...(esPersonalEventual && !esPersonalInterno && {
+          asignaciones: {
+            where: { personalRut: req.usuario.rut },
+            select: {
+              rolAsignado: true,
+              descripcionTrabajo: true,
+              confirmadaEn: true
+            }
+          }
+        })
       },
-      orderBy: {
-        fecha: 'asc'
-      }
+      orderBy: { fecha: 'asc' }
     });
 
     if (esCliente) {
       const rutCliente = req.usuario.rut.toLowerCase();
-      const disponibilidad = planes.map((plan) => {
-        if (plan.clienteRut?.toLowerCase() !== rutCliente) {
-          return { idPE: plan.idPE, fecha: plan.fecha, ocupado: true };
-        }
-
-        return {
-          idPE: plan.idPE,
-          fecha: plan.fecha,
-          ocupado: true,
-          descripcion: plan.descripcion,
-          lugar: plan.lugar,
-          numPersonas: plan.numPersonas,
-          costoTotal: plan.costoTotal,
-          estadoCotizacion: plan.estadoCotizacion,
-          horario: plan.horario,
-          esPropio: true
-        };
+      const disponibilidad = planes.flatMap((plan) => {
+        const esPropio = plan.clienteRut?.toLowerCase() === rutCliente;
+        return obtenerFechasBloqueadas(plan).map((fecha) => esPropio
+          ? {
+              idPE: plan.idPE,
+              fecha,
+              ocupado: true,
+              descripcion: plan.descripcion,
+              lugar: plan.lugar,
+              numPersonas: plan.numPersonas,
+              costoTotal: plan.costoTotal,
+              estadoCotizacion: plan.estadoCotizacion,
+              horario: plan.horario,
+              esPropio: true
+            }
+          : { idPE: plan.idPE, fecha, ocupado: true });
       });
       return res.status(200).json(disponibilidad);
     }
 
     if (esPersonalEventual && !esPersonalInterno) {
-      const nombre = usuarioDb.nombre.toLowerCase();
-      const rut = req.usuario.rut.toLowerCase();
-      const asignados = planes.filter((plan) => {
-        const personal = String(plan.personal || '').toLowerCase();
-        return (nombre && personal.includes(nombre)) || personal.includes(rut);
-      });
+      const asignados = planes.flatMap((plan) =>
+        obtenerFechasBloqueadas(plan).map((fecha) => ({
+          idPE: plan.idPE,
+          fecha,
+          descripcion: plan.descripcion,
+          lugar: plan.lugar,
+          estadoCotizacion: plan.estadoCotizacion,
+          horario: plan.horario,
+          asignacion: plan.asignaciones[0]
+        }))
+      );
       return res.status(200).json(asignados);
     }
 
-    return res.status(200).json(planes);
+    return res.status(200).json(planes.map((plan) => ({
+      ...plan,
+      fechasBloqueadas: obtenerFechasBloqueadas(plan)
+    })));
   } catch (error) {
     next(error);
   }
