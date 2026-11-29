@@ -207,6 +207,7 @@ function App() {
     const especialidad = rolDetectado === 'PERSONAL_OPERACIONES'
         ? usuario.personalOperaciones?.especialidad?.trim().toLowerCase()
         : null;
+    const esJefeOperaciones = rolDetectado === 'PERSONAL_OPERACIONES' && especialidad === 'jefe';
     const puedeGestionarFichasYPlanes = rolDetectado === 'GERENTE_GENERAL' || especialidad === 'jefe';
     const puedeVerCampana = puedeGestionarFichasYPlanes || especialidad === 'produccion' || rolDetectado === 'PERSONAL_EVENTUAL';
 
@@ -277,15 +278,20 @@ function App() {
             case '/vehiculos':
                 return <VehiculoPagina {...propsDeNavegacion} />;
             case '/usuarios':
-                if (rolDetectado !== 'GERENTE_GENERAL') {
+                if (rolDetectado !== 'GERENTE_GENERAL' && !esJefeOperaciones) {
                     return (
                         <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
                             <h2>Acceso Denegado</h2>
-                            <p>Esta sección está reservada exclusivamente para el Gerente General.</p>
+                            <p>Esta sección está reservada para Gerencia General y el Jefe de Operaciones.</p>
                         </div>
                     );
                 }
-                return <GestionUsuarios {...propsDeNavegacion} />;
+                return (
+                    <GestionUsuarios
+                        {...propsDeNavegacion}
+                        soloContratarPersonalEventual={esJefeOperaciones}
+                    />
+                );
             case '/home':
                 return (
                     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif', maxWidth: '1200px', margin: '0 auto' }}>
@@ -293,9 +299,6 @@ function App() {
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '0.4rem' }}>
                                     <h1 style={{ color: '#523354', margin: 0, fontSize: '1.75rem' }}>Portal NES Eventos</h1>
-                                    <span style={{ backgroundColor: '#f3e8ff', color: '#523354', padding: '3px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: '700' }}>
-                                        {rolDetectado}
-                                    </span>
                                 </div>
                                 <p style={{ margin: '0 0 8px 0', color: '#334155', fontSize: '1.05rem' }}>
                                     Bienvenido, <strong>{usuario.nombre || usuario.Nombre || 'Usuario'}</strong>

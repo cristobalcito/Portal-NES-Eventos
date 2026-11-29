@@ -13,6 +13,33 @@ const ESPECIALIDADES_OPERACIONES = ['jefe', 'produccion', 'comercial'];
 
 var obtenerUsuarios = async (req, res) => {
   try {
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+
+    if (esJefeOperaciones) {
+      const personalEventual = await prisma.personalEventual.findMany({
+        include: {
+          usuario: {
+            select: { rut: true, nombre: true, email: true }
+          }
+        }
+      });
+
+      const usuariosFormateados = personalEventual.map((persona) => ({
+        rut: persona.usuario.rut,
+        nombre: persona.usuario.nombre,
+        email: persona.usuario.email,
+        rol: 'PERSONAL_EVENTUAL',
+        personalEventual: { rut: persona.rut }
+      }));
+
+      return res.status(200).json({
+        exito: true,
+        datos: usuariosFormateados
+      });
+    }
+
     var usuarios = await prisma.usuario.findMany({
       include: {
         gerenteGeneral: true,
@@ -188,6 +215,28 @@ var modificarUsuario = async (req, res) => {
       });
     }
 
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+    if (esJefeOperaciones && !usuarioExiste.personalEventual) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones solo puede modificar cuentas de Personal Eventual.'
+      });
+    }
+    if (esJefeOperaciones && nuevoRol) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones no puede cambiar el rol de una cuenta.'
+      });
+    }
+    if (esJefeOperaciones && nuevoRut && nuevoRut !== rut) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'Solo el Gerente General puede cambiar el RUT de una cuenta.'
+      });
+    }
+
     if (email && email !== usuarioExiste.email) {
       var emailOcupado = await prisma.usuario.findUnique({ where: { email: email } });
       if (emailOcupado) {
@@ -307,9 +356,22 @@ var eliminarUsuario = async (req, res) => {
   try {
     var { rut } = req.params;
 
-    var usuarioExiste = await prisma.usuario.findUnique({ where: { rut: rut } });
+    var usuarioExiste = await prisma.usuario.findUnique({
+      where: { rut: rut },
+      include: { personalEventual: true }
+    });
     if (!usuarioExiste) {
       return res.status(404).json({ exito: false, mensaje: 'El usuario a eliminar no existe.' });
+    }
+
+    const esJefeOperaciones =
+      req.roles?.includes('JEFE_OPERACIONES') &&
+      !req.roles?.includes('GERENTE_GENERAL');
+    if (esJefeOperaciones && !usuarioExiste.personalEventual) {
+      return res.status(403).json({
+        exito: false,
+        mensaje: 'El Jefe de Operaciones solo puede eliminar cuentas de Personal Eventual.'
+      });
     }
 
     await prisma.$transaction([

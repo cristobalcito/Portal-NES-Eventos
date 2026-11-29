@@ -12,7 +12,7 @@ jest.mock('../src/infraestructura/prisma', function() {
 
   var mock = {
     usuario: colecciones.usuario || {
-      findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), deleteMany: jest.fn()
+      findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn(), deleteMany: jest.fn()
     },
     gerenteGeneral: { findUnique: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
     personalOperaciones: { findUnique: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
@@ -1706,6 +1706,151 @@ describe('Caja negra - módulos operativos', function() {
     var usuarioInexistente = await request(app).delete('/api/usuarios/99999999-9').set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'));
     expect(usuarioInexistente.statusCode).toBe(404);
     registrarCaso('/api/usuarios/:rut', 'DELETE rut', '99999999-9', 'Usuario debe existir', 404, usuarioInexistente.statusCode, 'Usuario inexistente');
+  });
+
+  test('jefe de operaciones solo puede gestionar cuentas de personal eventual', async function() {
+    prisma.personalEventual.findMany.mockResolvedValueOnce([{
+      rut: '11111111-1',
+      usuario: { rut: '11111111-1', nombre: 'Ana Ejemplo', email: 'ana@example.cl' }
+    }]);
+    var jefePuedeVerUsuarios = await solicitudConRol(
+      request(app).get('/api/usuarios'),
+      'JEFE_OPERACIONES'
+    );
+    expect(jefePuedeVerUsuarios.statusCode).toBe(200);
+    expect(jefePuedeVerUsuarios.body.datos).toEqual([{
+      rut: '11111111-1',
+      nombre: 'Ana Ejemplo',
+      email: 'ana@example.cl',
+      rol: 'PERSONAL_EVENTUAL',
+      personalEventual: { rut: '11111111-1' }
+    }]);
+    expect(prisma.usuario.findMany).not.toHaveBeenCalled();
+
+    var jefeNoPuedeCrearCliente = await solicitudConRol(
+      request(app).post('/api/usuarios'),
+      'JEFE_OPERACIONES'
+    ).send({
+      rut: '11111111-1',
+      nombre: 'Ana Ejemplo',
+      email: 'ana@example.cl',
+      password: 'claveSegura123',
+      rol: 'CLIENTE',
+      fono: '+56912345678'
+    });
+    expect(jefeNoPuedeCrearCliente.statusCode).toBe(403);
+
+    prisma.usuario.findFirst.mockResolvedValueOnce(null);
+    prisma.$transaction.mockImplementationOnce(async function(callback) {
+      var tx = {
+        usuario: {
+          create: jest.fn().mockResolvedValue({
+            rut: '11111111-1',
+            nombre: 'Ana Ejemplo',
+            email: 'ana@example.cl'
+          })
+        },
+        personalEventual: { create: jest.fn().mockResolvedValue({ rut: '11111111-1' }) }
+      };
+      return callback(tx);
+    });
+    var jefePuedeContratar = await solicitudConRol(
+      request(app).post('/api/usuarios'),
+      'JEFE_OPERACIONES'
+    ).send({
+      rut: '11111111-1',
+      nombre: 'Ana Ejemplo',
+      email: 'ana@example.cl',
+      password: 'claveSegura123',
+      rol: 'PERSONAL_EVENTUAL'
+    });
+    expect(jefePuedeContratar.statusCode).toBe(201);
+    expect(jefePuedeContratar.body.datos.rol).toBe('PERSONAL_EVENTUAL');
+
+    prisma.usuario.findUnique
+      .mockResolvedValueOnce({ gerenteGeneral: null, personalOperaciones: { especialidad: 'jefe' } })
+      .mockResolvedValueOnce({
+        rut: '12345678-5',
+        gerenteGeneral: { rut: '12345678-5' },
+        personalOperaciones: null,
+        cliente: null,
+        personalEventual: null
+      });
+    var jefeNoPuedeEditarUsuarios = await solicitudConRol(
+      request(app).put('/api/usuarios/12345678-5'),
+      'JEFE_OPERACIONES'
+    ).send({ nombre: 'Otro nombre' });
+    expect(jefeNoPuedeEditarUsuarios.statusCode).toBe(403);
+
+    prisma.usuario.findUnique
+      .mockResolvedValueOnce({ gerenteGeneral: null, personalOperaciones: { especialidad: 'jefe' } })
+      .mockResolvedValueOnce({
+        rut: '12345678-5',
+        gerenteGeneral: { rut: '12345678-5' },
+        personalEventual: null
+      });
+    var jefeNoPuedeEliminarUsuarios = await solicitudConRol(
+      request(app).delete('/api/usuarios/12345678-5'),
+      'JEFE_OPERACIONES'
+    );
+    expect(jefeNoPuedeEliminarUsuarios.statusCode).toBe(403);
+
+    prisma.usuario.findUnique
+      .mockResolvedValueOnce({ gerenteGeneral: null, personalOperaciones: { especialidad: 'jefe' } })
+      .mockResolvedValueOnce({
+        rut: '11111111-1',
+        nombre: 'Ana Ejemplo',
+        email: 'ana@example.cl',
+        gerenteGeneral: null,
+        personalOperaciones: null,
+        cliente: null,
+        personalEventual: { rut: '11111111-1' }
+      });
+    prisma.$transaction.mockImplementationOnce(async function(callback) {
+      return callback({ usuario: { update: jest.fn().mockResolvedValue({}) } });
+    });
+    var jefePuedeEditarPersonal = await request(app)
+      .put('/api/usuarios/11111111-1')
+      .set('Authorization', 'Bearer ' + crearToken('11111111-1', 'JEFE_OPERACIONES'))
+      .send({ nombre: 'Ana Editada' });
+    expect(jefePuedeEditarPersonal.statusCode).toBe(200);
+
+    prisma.usuario.findUnique
+      .mockResolvedValueOnce({ gerenteGeneral: null, personalOperaciones: { especialidad: 'jefe' } })
+      .mockResolvedValueOnce({
+        rut: '11111111-1',
+        personalEventual: { rut: '11111111-1' }
+      });
+    var jefeNoPuedeCambiarRol = await request(app)
+      .put('/api/usuarios/11111111-1')
+      .set('Authorization', 'Bearer ' + crearToken('11111111-1', 'JEFE_OPERACIONES'))
+      .send({ nuevoRol: 'CLIENTE' });
+    expect(jefeNoPuedeCambiarRol.statusCode).toBe(403);
+
+    prisma.usuario.findUnique
+      .mockResolvedValueOnce({ gerenteGeneral: null, personalOperaciones: { especialidad: 'jefe' } })
+      .mockResolvedValueOnce({
+        rut: '11111111-1',
+        personalEventual: { rut: '11111111-1' }
+      });
+    prisma.$transaction.mockResolvedValueOnce([]);
+    var jefePuedeEliminarPersonal = await request(app)
+      .delete('/api/usuarios/11111111-1')
+      .set('Authorization', 'Bearer ' + crearToken('11111111-1', 'JEFE_OPERACIONES'));
+    expect(jefePuedeEliminarPersonal.statusCode).toBe(200);
+
+    prisma.usuario.findUnique.mockReset();
+    var produccionNoPuedeContratar = await solicitudConRol(
+      request(app).post('/api/usuarios'),
+      'PRODUCCION_OPERACIONES'
+    ).send({
+      rut: '11111111-1',
+      nombre: 'Ana Ejemplo',
+      email: 'ana@example.cl',
+      password: 'claveSegura123',
+      rol: 'PERSONAL_EVENTUAL'
+    });
+    expect(produccionNoPuedeContratar.statusCode).toBe(403);
   });
 
   test('reglas de eventos valida parámetros faltantes y válidos', async function() {

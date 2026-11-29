@@ -437,16 +437,6 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <h1 style={{ color: '#523354', margin: 0, fontSize: '1.8rem' }}>Horario Compartido</h1>
-            <span style={{
-              fontSize: '0.75rem',
-              padding: '3px 10px',
-              borderRadius: '12px',
-              fontWeight: 'bold',
-              backgroundColor: esCliente ? '#e0f2fe' : esPersonalEventual ? '#fef3c7' : '#f3e8ff',
-              color: esCliente ? '#0369a1' : esPersonalEventual ? '#92400e' : '#6b21a8'
-            }}>
-              {esCliente ? 'Vista Cliente' : esPersonalEventual ? 'Mis Eventos Asignados' : 'Vista Operativa'}
-            </span>
           </div>
           <p style={{ color: '#666', margin: '4px 0 0 0', fontSize: '0.9rem' }}>
             {esCliente

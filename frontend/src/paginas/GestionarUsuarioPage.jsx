@@ -19,7 +19,7 @@ const ESPECIALIDADES_OPERACIONES = [
   { clave: 'comercial', etiqueta: 'Comercial' }
 ];
 
-const GestionUsuarios = () => {
+const GestionUsuarios = ({ soloContratarPersonalEventual = false }) => {
   const [usuarios, setUsuarios] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [esGerente, setEsGerente] = useState(true);
@@ -67,7 +67,7 @@ const GestionUsuarios = () => {
 
   useEffect(() => {
     cargarListaUsuarios();
-  }, []);
+  }, [soloContratarPersonalEventual]);
 
   const handleChange = (e) => {
     setFormulario({
@@ -94,20 +94,21 @@ const GestionUsuarios = () => {
     e.preventDefault();
     setMensaje({ tipo: '', texto: '' });
 
+    const rolAEnviar = soloContratarPersonalEventual ? 'PERSONAL_EVENTUAL' : formulario.rol;
     const rolesValidos = ROLES_DISPONIBLES.map((r) => r.clave);
-    if (!formulario.rol || !rolesValidos.includes(formulario.rol)) {
+    if (!rolAEnviar || !rolesValidos.includes(rolAEnviar)) {
       setMensaje({
         tipo: 'error',
         texto: 'Debe seleccionar un tipo de usuario válido.'
       });
       return;
     }
-    if (formulario.rol === 'PERSONAL_OPERACIONES' &&
+    if (rolAEnviar === 'PERSONAL_OPERACIONES' &&
         !ESPECIALIDADES_OPERACIONES.some((opcion) => opcion.clave === formulario.especialidad)) {
       setMensaje({ tipo: 'error', texto: 'Debe seleccionar una especialidad para Personal de Operaciones.' });
       return;
     }
-    if (formulario.rol === 'CLIENTE' && !formulario.fono.trim()) {
+    if (rolAEnviar === 'CLIENTE' && !formulario.fono.trim()) {
       setMensaje({ tipo: 'error', texto: 'Debe ingresar un teléfono para el cliente.' });
       return;
     }
@@ -117,11 +118,13 @@ const GestionUsuarios = () => {
         const datosActualizar = {
           nombre: formulario.nombre,
           email: formulario.email,
-          nuevoRut: formulario.rut,
-          nuevoRol: formulario.rol,
           especialidad: formulario.especialidad,
           fono: formulario.fono
         };
+        if (!soloContratarPersonalEventual) {
+          datosActualizar.nuevoRut = formulario.rut;
+          datosActualizar.nuevoRol = rolAEnviar;
+        }
         if (formulario.password) {
           datosActualizar.password = formulario.password;
         }
@@ -138,7 +141,7 @@ const GestionUsuarios = () => {
           cargarListaUsuarios();
         }
       } else {
-        const res = await crearUsuario(formulario);
+        const res = await crearUsuario({ ...formulario, rol: rolAEnviar });
         if (res.exito) {
           setMensaje({ tipo: 'exito', texto: 'Usuario creado correctamente.' });
           limpiarFormulario();
@@ -203,9 +206,13 @@ const GestionUsuarios = () => {
 
   return (
     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
-      <h2>Gestión de Cuentas y Usuarios</h2>
+      <h2>{soloContratarPersonalEventual ? 'Gestión de Personal Eventual' : 'Gestión de Cuentas y Usuarios'}</h2>
       <p style={{ color: '#666', marginTop: '-10px' }}>
-        <em>Panel exclusivo de administración para Gerente General</em>
+        <em>
+          {soloContratarPersonalEventual
+            ? 'Puedes consultar, crear, editar y eliminar cuentas únicamente de Personal Eventual.'
+            : 'Panel exclusivo de administración para Gerente General'}
+        </em>
       </p>
 
       {!esGerente ? (
@@ -218,7 +225,9 @@ const GestionUsuarios = () => {
           border: '1px solid #f5c6cb',
           fontSize: '16px'
         }}>
-          Acceso denegado. Solamente el Gerente General tiene autorización para esta acción.
+          {soloContratarPersonalEventual
+            ? 'No tienes autorización para gestionar Personal Eventual.'
+            : 'Acceso denegado. Solamente el Gerente General tiene autorización para esta acción.'}
         </div>
       ) : (
         <>
@@ -244,7 +253,7 @@ const GestionUsuarios = () => {
             marginBottom: '30px'
           }}>
             <h3 style={{ marginTop: 0 }}>
-              {modoEdicion ? `Editar Usuario (RUT Actual: ${rutEditar})` : 'Crear Nuevo Usuario'}
+              {modoEdicion ? `Editar Usuario (RUT Actual: ${rutEditar})` : soloContratarPersonalEventual ? 'Registrar nuevo trabajador' : 'Crear Nuevo Usuario'}
             </h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
@@ -256,6 +265,7 @@ const GestionUsuarios = () => {
                   value={formulario.rut}
                   onChange={handleChange}
                   required
+                  disabled={soloContratarPersonalEventual && modoEdicion}
                   placeholder="12345678-9"
                   style={{
                     width: '100%',
@@ -309,7 +319,7 @@ const GestionUsuarios = () => {
                 />
               </div>
 
-              <div style={{ gridColumn: 'span 2' }}>
+              {!soloContratarPersonalEventual && <div style={{ gridColumn: 'span 2' }}>
                 <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '5px' }}>Rol asignado:</label>
                 <select
                   name="rol"
@@ -325,7 +335,20 @@ const GestionUsuarios = () => {
                     </option>
                   ))}
                 </select>
-              </div>
+              </div>}
+
+              {soloContratarPersonalEventual && (
+                <div style={{ gridColumn: 'span 2' }}>
+                  <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '5px' }}>Rol asignado:</label>
+                  <input
+                    type="text"
+                    value="Personal Eventual"
+                    readOnly
+                    aria-label="Rol asignado: Personal Eventual"
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', backgroundColor: '#f3f4f6', boxSizing: 'border-box' }}
+                  />
+                </div>
+              )}
 
               {formulario.rol === 'PERSONAL_OPERACIONES' && (
                 <div style={{ gridColumn: 'span 2' }}>
@@ -376,7 +399,7 @@ const GestionUsuarios = () => {
                   cursor: 'pointer'
                 }}
               >
-                {modoEdicion ? 'Guardar Cambios' : 'Crear Usuario'}
+                {modoEdicion ? 'Guardar Cambios' : soloContratarPersonalEventual ? 'Crear Personal Eventual' : 'Crear Usuario'}
               </button>
               {modoEdicion && (
                 <button
@@ -398,7 +421,7 @@ const GestionUsuarios = () => {
           </form>
 
           {/* Tabla de Listado de Usuarios */}
-          <h3>Usuarios Registrados</h3>
+          <h3>{soloContratarPersonalEventual ? 'Personal Eventual Registrado' : 'Usuarios Registrados'}</h3>
           {cargando ? (
             <p>Cargando lista de usuarios...</p>
           ) : (
@@ -487,9 +510,9 @@ const GestionUsuarios = () => {
       )}
       <ConfirmacionPagina
         isOpen={Boolean(usuarioAEliminar)}
-        titulo="Eliminar usuario"
-        mensaje={`¿Está seguro de eliminar al usuario con RUT: ${usuarioAEliminar}?`}
-        textoConfirmar="Eliminar usuario"
+        titulo={soloContratarPersonalEventual ? 'Eliminar Personal Eventual' : 'Eliminar usuario'}
+        mensaje={`¿Está seguro de eliminar ${soloContratarPersonalEventual ? 'al trabajador' : 'al usuario'} con RUT: ${usuarioAEliminar}?`}
+        textoConfirmar={soloContratarPersonalEventual ? 'Eliminar trabajador' : 'Eliminar usuario'}
         cargando={eliminandoUsuario}
         onConfirmar={confirmarEliminarUsuario}
         onCancelar={() => setUsuarioAEliminar(null)}

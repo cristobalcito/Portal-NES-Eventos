@@ -53,7 +53,11 @@ const itemArrendados = { nombre: 'Equipos arrendados', ruta: '/arrendados', icon
     menuItems.splice(1, 0, { nombre: 'Mis trabajos', ruta: '/mis-trabajos' });
   }
 
-  if (usuario?.rol === 'GERENTE_GENERAL') {
+  const esJefeOperaciones =
+    usuario?.rol === 'PERSONAL_OPERACIONES' &&
+    usuario.personalOperaciones?.especialidad?.trim().toLowerCase() === 'jefe';
+
+  if (usuario?.rol === 'GERENTE_GENERAL' || esJefeOperaciones) {
     menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios', icono: <GrUserWorker aria-hidden="true" /> });
   }
 
