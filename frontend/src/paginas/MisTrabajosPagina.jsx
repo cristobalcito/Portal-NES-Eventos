@@ -163,30 +163,32 @@ export default function MisTrabajosPagina() {
                 Selecciona un trabajo para ver sus detalles.
               </p>
             </div>
-            <div style={{ marginTop: '20px' }}>
-              {trabajoSeleccionado.confirmadaEn ? (
-                <p role="status" style={{ color: '#166534', margin: 0 }}>
-                  Asistencia confirmada el {new Date(trabajoSeleccionado.confirmadaEn).toLocaleString('es-CL')}.
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  disabled={confirmandoId === trabajoSeleccionado.id}
-                  onClick={() => confirmarAsistencia(trabajoSeleccionado)}
-                  style={{
-                    padding: '10px 16px',
-                    backgroundColor: '#166534',
-                    color: '#fff',
-                    border: 0,
-                    borderRadius: '8px',
-                    fontWeight: 600,
-                    cursor: confirmandoId === trabajoSeleccionado.id ? 'wait' : 'pointer'
-                  }}
-                >
-                  {confirmandoId === trabajoSeleccionado.id ? 'Confirmando...' : 'Confirmar asistencia'}
-                </button>
-              )}
-            </div>
+            {trabajoSeleccionado && (
+              <div style={{ marginTop: '20px' }}>
+                {trabajoSeleccionado.confirmadaEn ? (
+                  <p role="status" style={{ color: '#166534', margin: 0 }}>
+                    Asistencia confirmada el {new Date(trabajoSeleccionado.confirmadaEn).toLocaleString('es-CL')}.
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={confirmandoId === trabajoSeleccionado.id}
+                    onClick={() => confirmarAsistencia(trabajoSeleccionado)}
+                    style={{
+                      padding: '10px 16px',
+                      backgroundColor: '#166534',
+                      color: '#fff',
+                      border: 0,
+                      borderRadius: '8px',
+                      fontWeight: 600,
+                      cursor: confirmandoId === trabajoSeleccionado.id ? 'wait' : 'pointer'
+                    }}
+                  >
+                    {confirmandoId === trabajoSeleccionado.id ? 'Confirmando...' : 'Confirmar asistencia'}
+                  </button>
+                )}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
                 type="button"

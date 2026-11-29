@@ -301,7 +301,7 @@ function App() {
                                     <h1 style={{ color: '#523354', margin: 0, fontSize: '1.75rem' }}>Portal NES Eventos</h1>
                                 </div>
                                 <p style={{ margin: '0 0 8px 0', color: '#334155', fontSize: '1.05rem' }}>
-                                    Bienvenido, <strong>{usuario.nombre || usuario.Nombre || 'Usuario'}</strong>
+                                    Bienvenid@, <strong>{usuario.nombre || usuario.Nombre || 'Usuario'}</strong>
                                 </p>
                                 <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.85rem', color: '#64748b', flexWrap: 'wrap' }}>
                                     <span><strong>RUT:</strong> {rutDetectado}</span>

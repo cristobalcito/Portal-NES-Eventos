@@ -5,11 +5,12 @@ import { FaHome, FaKey } from "react-icons/fa";
 import { GrCatalog } from "react-icons/gr";
 import { MdCake } from "react-icons/md";
 import { FaPerson } from "react-icons/fa6";
-import { MdInventory } from "react-icons/md";
+import { MdInventory, MdWork } from "react-icons/md";
 import { FaCar } from "react-icons/fa6";
 import { GrUserWorker } from "react-icons/gr";
 import { GiFogLight } from "react-icons/gi";
 import { RiCake3Line } from "react-icons/ri";
+
 
 
 const ETIQUETAS_ROL = {
@@ -50,7 +51,7 @@ const itemArrendados = { nombre: 'Equipos arrendados', ruta: '/arrendados', icon
       ];
 
   if (usuario?.rol === 'PERSONAL_EVENTUAL') {
-    menuItems.splice(1, 0, { nombre: 'Mis trabajos', ruta: '/mis-trabajos' });
+    menuItems.splice(1, 0, { nombre: 'Mis trabajos', ruta: '/mis-trabajos', icono: <MdWork aria-hidden="true" /> });
   }
 
   const esJefeOperaciones =

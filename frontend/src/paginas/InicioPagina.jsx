@@ -252,7 +252,7 @@ const styles = {
     boxShadow: '0 2px 6px rgba(82, 51, 84, 0.25)',
   },
   hero: {
-    background: 'linear-gradient(135deg, #523354 0%, #734b75 100%)',
+    background: 'linear-gradient(180deg, rgba(82, 51, 84, 0.75) 0%, rgba(82, 51, 84, 0.75) 100%), url("fondonightmode.png") center/cover no-repeat',
     color: '#ffffff',
     padding: '4.5rem 2rem',
   },
