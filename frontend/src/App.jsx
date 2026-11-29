@@ -48,10 +48,10 @@ const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
             if (desdeToken) return desdeToken;
         }
     } catch {
-        return rolRespaldo || 'GERENTE_GENERAL';
+        return rolRespaldo;
     }
 
-    return rolRespaldo || 'GERENTE_GENERAL';
+    return rolRespaldo;
 };
 
 const obtenerExpiracionToken = (token) => {
@@ -203,6 +203,12 @@ function App() {
         rut: rutDetectado,
     };
 
+    const especialidad = rolDetectado === 'PERSONAL_OPERACIONES'
+        ? usuario.personalOperaciones?.especialidad?.trim().toLowerCase()
+        : null;
+    const puedeGestionarFichasYPlanes = rolDetectado === 'GERENTE_GENERAL' || especialidad === 'jefe';
+    const puedeVerCampana = puedeGestionarFichasYPlanes || especialidad === 'produccion' || rolDetectado === 'PERSONAL_EVENTUAL';
+
     const propsDeNavegacion = {
         rutaActiva: seccionActual,
         alSeleccionar: setSeccionActual,
@@ -237,7 +243,7 @@ function App() {
             case '/horario-compartido':
                 return <HorarioCompartidoPagina {...propsDeNavegacion} />;
             case '/personal':
-                return <PersonalPagina {...propsDeNavegacion} />;
+                return <PersonalPagina {...propsDeNavegacion} puedeEditarFicha={puedeGestionarFichasYPlanes} />;
             case '/mis-trabajos':
                 if (rolDetectado !== 'PERSONAL_EVENTUAL') {
                     return (
@@ -301,7 +307,7 @@ function App() {
                 return <EquiposArrendadosPagina {...propsDeNavegacion} />;
             case '/catalogo':
             default:
-                return <CatalogoPagina {...propsDeNavegacion} />;
+                return <CatalogoPagina {...propsDeNavegacion} puedeGestionarPlanes={puedeGestionarFichasYPlanes} />;
         }
     };
 
@@ -309,7 +315,7 @@ function App() {
         <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
             <Sidebar {...propsDeNavegacion} usuario={usuarioNormalizado} />
             <main style={{ flex: 1, minWidth: 0 }}>
-                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES', 'PERSONAL_EVENTUAL'].includes(rolDetectado) && (
+                {puedeVerCampana && (
                     <CampanaAlertas />
                 )}
 

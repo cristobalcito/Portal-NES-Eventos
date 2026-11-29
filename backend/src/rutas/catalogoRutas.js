@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const { autenticarToken, autorizarRoles } = require('../middlewares/auth');
+const gestionarPlanes = [autenticarToken, autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES')];
 const { 
   obtenerPlanesBase, 
   crearPlanBase, 
@@ -11,12 +13,12 @@ const {
 router.get('/planes-base', obtenerPlanesBase);
 
 // POST /api/catalogo/plan-base
-router.post('/plan-base', crearPlanBase);
+router.post('/plan-base', ...gestionarPlanes, crearPlanBase);
 
 // PUT /api/catalogo/plan-base/:idPL
-router.put('/plan-base/:idPL', modificarPlanBase);
+router.put('/plan-base/:idPL', ...gestionarPlanes, modificarPlanBase);
 
 // DELETE /api/catalogo/plan-base/:idPL
-router.delete('/plan-base/:idPL', eliminarPlanBase);
+router.delete('/plan-base/:idPL', ...gestionarPlanes, eliminarPlanBase);
 
 module.exports = router;

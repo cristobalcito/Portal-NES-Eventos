@@ -11,7 +11,7 @@ import {
   eliminarPlanBaseServicio
 } from '../servicios/catalogoServicio.js';
 
-export default function CatalogoPagina() {
+export default function CatalogoPagina({ puedeGestionarPlanes = false }) {
   const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -24,22 +24,6 @@ export default function CatalogoPagina() {
 
   // Referencia a la caja deslizante de planes
   const contenedorCarruselRef = useRef(null);
-
-  // Extraer datos del usuario desde localStorage para validar rol
-  let esGerenteGeneral = false;
-  try {
-    const usuarioRaw = localStorage.getItem('usuario');
-    if (usuarioRaw) {
-      const usuario = JSON.parse(usuarioRaw);
-      const nombre = (usuario.nombre || '').toLowerCase();
-      const email = (usuario.email || '').toLowerCase();
-      const rol = (usuario.rol || '').toUpperCase();
-
-      esGerenteGeneral = rol === 'GERENTE_GENERAL' || nombre.includes('gerente') || email.includes('gerente');
-    }
-  } catch (e) {
-    console.error('Error al leer sesión:', e);
-  }
 
   const cargarPlanes = () => {
     setCargando(true);
@@ -185,7 +169,7 @@ export default function CatalogoPagina() {
           />
         </div>
 
-        {esGerenteGeneral && (
+        {puedeGestionarPlanes && (
           <button
             onClick={abrirModalCrear}
             style={{
@@ -280,7 +264,7 @@ export default function CatalogoPagina() {
                     descripcion={plan.descripcion || 'Sin descripción'}
                   />
 
-                  {esGerenteGeneral && (
+                  {puedeGestionarPlanes && (
                     <div style={{ 
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',

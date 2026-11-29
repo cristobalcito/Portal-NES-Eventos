@@ -5,7 +5,7 @@ import ModalPersonalEventual from '../components/ModalPersonalEventual';
 import ModalWebpayComponente from '../components/modalWebpayComponente.jsx';
 import { obtenerCurriculumServicio } from '../servicios/personalExternoServicio.js';
 
-export default function PersonalPagina() {
+export default function PersonalPagina({ puedeEditarFicha = false }) {
   const [personal, setPersonal] = useState([]);
   const [eventos, setEventos] = useState([]);
   const [busqueda, setBusqueda] = useState('');
@@ -723,30 +723,32 @@ export default function PersonalPagina() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                if (personalSeleccionado) {
-                  setAlertaFlotante('');
-                  setMostrarModal(true);
-                } else {
-                  mostrarErrorFlotante('Selecciona una persona de la lista primero.');
-                }
-              }}
-              style={{
-                backgroundColor: '#8a5b96',
-                color: 'white',
-                border: 'none',
-                padding: '10px 18px',
-                fontSize: '14px',
-                borderRadius: '25px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-              }}
-            >
-              Completar ficha laboral
-            </button>
+            {puedeEditarFicha && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (personalSeleccionado) {
+                    setAlertaFlotante('');
+                    setMostrarModal(true);
+                  } else {
+                    mostrarErrorFlotante('Selecciona una persona de la lista primero.');
+                  }
+                }}
+                style={{
+                  backgroundColor: '#8a5b96',
+                  color: 'white',
+                  border: 'none',
+                  padding: '10px 18px',
+                  fontSize: '14px',
+                  borderRadius: '25px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                }}
+              >
+                Completar ficha laboral
+              </button>
+            )}
           </div>
         </div>
 
@@ -839,16 +841,18 @@ export default function PersonalPagina() {
                     >
                       Asignar a Evento
                     </button>
-                    <button
-                      title="Editar ficha"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEditar(p);
-                      }}
-                      style={{ backgroundColor: 'white', color: '#523354', border: 'none', borderRadius: '15px', padding: '5px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      Editar
-                    </button>
+                    {puedeEditarFicha && (
+                      <button
+                        title="Editar ficha"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditar(p);
+                        }}
+                        style={{ backgroundColor: 'white', color: '#523354', border: 'none', borderRadius: '15px', padding: '5px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                      >
+                        Editar
+                      </button>
+                    )}
                     <button
                       title="Eliminar usuario"
                       onClick={(e) => {
@@ -1000,7 +1004,7 @@ export default function PersonalPagina() {
       </main>
 
       <ModalPersonalEventual
-        isOpen={mostrarModal}
+        isOpen={mostrarModal && puedeEditarFicha}
         personalSeleccionado={personalSeleccionado}
         onClose={() => {
           setAlertaFlotante('');
