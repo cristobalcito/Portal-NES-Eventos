@@ -10,6 +10,8 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
   const [personal, setPersonal] = useState([]);
   const [eventos, setEventos] = useState([]);
   const [busqueda, setBusqueda] = useState('');
+  const [ordenPersonal, setOrdenPersonal] = useState('nombre');
+  const [ordenAscendente, setOrdenAscendente] = useState(true);
   const [personalSeleccionado, setPersonalSeleccionado] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -220,6 +222,14 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
     const rut = obtenerRut(p).toLowerCase();
 
     return nombre.includes(termino) || rol.includes(termino) || rut.includes(termino);
+  });
+
+  const personalOrdenado = [...personalFiltrado].sort((a, b) => {
+    const compararNombre = obtenerNombre(a).localeCompare(obtenerNombre(b), 'es', { sensitivity: 'base' });
+    const comparacion = ordenPersonal === 'rendimiento'
+      ? contarEventosParticipados(a) - contarEventosParticipados(b) || compararNombre
+      : compararNombre;
+    return ordenAscendente ? comparacion : -comparacion;
   });
 
   const handleEditar = (p) => {
@@ -703,6 +713,39 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
           </div>
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setOrdenPersonal((actual) => actual === 'nombre' ? 'rendimiento' : 'nombre')}
+              style={{
+                backgroundColor: '#734b75',
+                color: 'white',
+                border: 'none',
+                padding: '10px 18px',
+                fontSize: '14px',
+                borderRadius: '25px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              Ordenar por: {ordenPersonal === 'nombre' ? 'Alfabético' : 'Rendimiento'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrdenAscendente((actual) => !actual)}
+              aria-label={`Cambiar a orden ${ordenAscendente ? 'descendente' : 'ascendente'}`}
+              style={{
+                backgroundColor: '#734b75',
+                color: 'white',
+                border: 'none',
+                padding: '10px 18px',
+                fontSize: '14px',
+                borderRadius: '25px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              {ordenAscendente ? 'Ascendente ↑' : 'Descendente ↓'}
+            </button>
             {puedePagarSueldos && (
               <button
                 type="button"
@@ -764,7 +807,10 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
             backgroundColor: '#8a5b96',
             padding: '20px',
             border: '3px solid black',
-            flex: 1,
+            height: '320px',
+            maxHeight: '320px',
+            flex: '0 1 320px',
+            minHeight: 0,
             overflowY: 'auto',
             marginBottom: '20px'
           }}
@@ -773,12 +819,12 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
             <p style={{ color: 'white', textAlign: 'center', fontSize: '18px' }}>Cargando personal desde la base de datos...</p>
           ) : error ? (
             <p role="alert" style={{ color: 'white', textAlign: 'center', fontSize: '18px' }}>{error}</p>
-          ) : personalFiltrado.length === 0 ? (
+          ) : personalOrdenado.length === 0 ? (
             <p style={{ color: 'white', textAlign: 'center', fontSize: '18px' }}>
               {busqueda ? `No se encontraron resultados para "${busqueda}"` : 'No hay personal registrado.'}
             </p>
           ) : (
-            personalFiltrado.map((p, index) => {
+            personalOrdenado.map((p, index) => {
               const rutActual = obtenerRut(p);
               const registroPago = sueldosPagados[rutActual];
               const cantEventos = contarEventosParticipados(p);
