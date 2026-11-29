@@ -352,7 +352,8 @@ export default function GestionarEventos({ rol }) {
         {/* Lista de Eventos */}
         <div style={{ 
           backgroundColor: '#8a5b96', padding: '20px', border: '3px solid black', 
-          flex: 1, overflowY: 'auto', marginBottom: '20px'
+          height: '270px', maxHeight: '270px', flex: '0 1 270px', minHeight: 0,
+          overflowY: 'auto', marginBottom: '20px'
         }}>
           {listaEventos.length === 0 ? (
             <p style={{ color: 'white', textAlign: 'center', fontSize: '18px' }}>

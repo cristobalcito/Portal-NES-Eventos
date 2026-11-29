@@ -24,6 +24,7 @@ const TIPOS_LICENCIA = [
 
 const VehiculoPagina = ({ usuario }) => {
   const [vehiculos, setVehiculos] = useState([]);
+  const [vistaActiva, setVistaActiva] = useState('gestion');
   const [cargando, setCargando] = useState(true);
   const [esGerente, setEsGerente] = useState(false);
   const puedeGestionarVehiculos =
@@ -331,18 +332,53 @@ const VehiculoPagina = ({ usuario }) => {
     transition: 'opacity 0.15s ease'
   };
 
+  const vehiculosEnMantencion = vehiculos.filter((vehiculo) => vehiculo.enMantencion);
+  const vehiculosVisibles = vistaActiva === 'mantencion' ? vehiculosEnMantencion : vehiculos;
+
   return (
     <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif', maxWidth: '1280px', margin: '0 auto' }}>
+      <nav
+        aria-label="Secciones de vehículos"
+        style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.5rem', flexWrap: 'wrap' }}
+      >
+        {[
+          { id: 'gestion', etiqueta: 'Gestión de vehículos' },
+          { id: 'mantencion', etiqueta: `En mantención (${vehiculosEnMantencion.length})` }
+        ].map((pestana) => (
+          <button
+            key={pestana.id}
+            type="button"
+            aria-pressed={vistaActiva === pestana.id}
+            onClick={() => setVistaActiva(pestana.id)}
+            style={{
+              padding: '9px 18px',
+              border: '1px solid #734b75',
+              borderRadius: '20px',
+              backgroundColor: vistaActiva === pestana.id ? '#734b75' : 'white',
+              color: vistaActiva === pestana.id ? 'white' : '#734b75',
+              cursor: 'pointer',
+              fontWeight: 'bold'
+            }}
+          >
+            {pestana.etiqueta}
+          </button>
+        ))}
+      </nav>
+
       {/* Encabezado */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ color: '#523354', margin: 0, fontSize: '1.8rem' }}>Gestión de Vehículos</h1>
+          <h1 style={{ color: '#523354', margin: 0, fontSize: '1.8rem' }}>
+            {vistaActiva === 'gestion' ? 'Gestión de Vehículos' : 'Vehículos en Mantención'}
+          </h1>
           <p style={{ color: '#64748b', margin: '4px 0 0 0', fontSize: '0.95rem' }}>
-            Control de flota, documentación y reservas para eventos (hasta {maxSinCosto} vehículos sin costo por evento)
+            {vistaActiva === 'gestion'
+              ? `Control de flota, documentación y reservas para eventos (hasta ${maxSinCosto} vehículos sin costo por evento)`
+              : 'Vehículos que actualmente están fuera de servicio por mantención.'}
           </p>
         </div>
 
-        {puedeGestionarVehiculos && (
+        {vistaActiva === 'gestion' && puedeGestionarVehiculos && (
           <button
             onClick={abrirModalCrear}
             style={{
@@ -454,14 +490,16 @@ const VehiculoPagina = ({ usuario }) => {
               </tr>
             </thead>
             <tbody>
-              {vehiculos.length === 0 ? (
+              {vehiculosVisibles.length === 0 ? (
                 <tr>
                   <td colSpan="6" style={{ padding: '2rem', color: '#64748b' }}>
-                    No hay vehículos registrados en la flota.
+                    {vistaActiva === 'mantencion'
+                      ? 'No hay vehículos en mantención.'
+                      : 'No hay vehículos registrados en la flota.'}
                   </td>
                 </tr>
               ) : (
-                vehiculos.map((v) => {
+                vehiculosVisibles.map((v) => {
                   const reservasActivas = v.reservas || [];
                   return (
                     <tr

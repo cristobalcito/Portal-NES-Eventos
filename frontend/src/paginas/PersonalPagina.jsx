@@ -807,9 +807,9 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
             backgroundColor: '#8a5b96',
             padding: '20px',
             border: '3px solid black',
-            height: '320px',
-            maxHeight: '320px',
-            flex: '0 1 320px',
+            height: '270px',
+            maxHeight: '270px',
+            flex: '0 1 270px',
             minHeight: 0,
             overflowY: 'auto',
             marginBottom: '20px'
