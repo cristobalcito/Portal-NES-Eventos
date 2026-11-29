@@ -1,6 +1,14 @@
 import React from 'react';
 import { obtenerEstiloBoton } from '../servicios/sidebarServicio.js';
 import { rutasRestringidasPersonalEventual } from '../utilidades/permisosNavegacion.js';
+import { FaHome } from "react-icons/fa";
+import { GrCatalog } from "react-icons/gr";
+import { MdCake } from "react-icons/md";
+import { FaPerson } from "react-icons/fa6";
+import { MdInventory } from "react-icons/md";
+import { FaCar } from "react-icons/fa6";
+import { GrUserWorker } from "react-icons/gr";
+
 
 const ETIQUETAS_ROL = {
   GERENTE_GENERAL: 'Gerente General',
@@ -11,22 +19,29 @@ const ETIQUETAS_ROL = {
 
 export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }) {
   const esCliente = usuario?.rol === 'CLIENTE';
+  const itemInicio = { nombre: 'Home', ruta: '/home', icono: <FaHome aria-hidden="true" /> };
+  const itemCatalogo = { nombre: 'Catálogo', ruta: '/catalogo', icono: <GrCatalog aria-hidden="true" /> };
+  const itemEventos = { nombre: 'Gestionar eventos', ruta: '/eventos', icono: <MdCake aria-hidden="true" /> };
+  const itemPersonal = { nombre: 'Personal', ruta: '/personal', icono: <FaPerson aria-hidden="true" /> };
+  const itemInventario = { nombre: 'Inventario', ruta: '/inventario', icono: <MdInventory aria-hidden="true" /> };
+  const itemVehiculos = { nombre: 'Vehículos', ruta: '/vehiculos', icono: <FaCar aria-hidden="true" /> };
+
 
   const menuItems = esCliente
     ? [
-        { nombre: 'Home', ruta: '/home' },
-        { nombre: 'Catálogo', ruta: '/catalogo' },
+        itemInicio,
+        itemCatalogo,
       ]
     : [
-        { nombre: 'Home', ruta: '/home' },
-        { nombre: 'Gestionar eventos', ruta: '/eventos' },
-        { nombre: 'Personal', ruta: '/personal' },
-        { nombre: 'Inventario', ruta: '/inventario' },
-        { nombre: 'Estado de equipos', ruta: '/estado-equipos' },
-        { nombre: 'Mantenciones', ruta: '/mantenciones' },
-        { nombre: 'Equipos arrendados', ruta: '/arrendados' },
-        { nombre: 'Catálogo', ruta: '/catalogo' },
-        { nombre: 'Vehículos', ruta: '/vehiculos' },
+        itemInicio,
+        itemEventos,
+        itemPersonal,
+        itemInventario,
+        { nombre: ' Estado de equipos', ruta: '/estado-equipos' },
+        { nombre: ' Mantenciones', ruta: '/mantenciones' },
+        { nombre: ' Equipos arrendados', ruta: '/arrendados' },
+        itemCatalogo,
+        itemVehiculos,
       ];
 
   if (usuario?.rol === 'PERSONAL_EVENTUAL') {
@@ -34,7 +49,7 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
   }
 
   if (usuario?.rol === 'GERENTE_GENERAL') {
-    menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios' });
+    menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios', icono: <GrUserWorker aria-hidden="true" /> });
   }
 
   const inicialUsuario = (usuario?.nombre || 'U').charAt(0).toUpperCase();
@@ -97,7 +112,7 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
       <nav style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {menuVisible.map((item) => (
           <a
-            key={item.nombre}
+            key={item.ruta}
             href={item.ruta}
             onClick={(e) => {
               if (alSeleccionar) {
@@ -107,7 +122,10 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
             }}
             style={obtenerEstiloBoton(item.ruta, rutaActiva)}
           >
-            {item.nombre}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+              {item.icono}
+              {item.nombre}
+            </span>
           </a>
         ))}
       </nav>

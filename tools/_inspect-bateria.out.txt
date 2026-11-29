@@ -1,0 +1,105 @@
+files=68 requests=60
+
+===== postman\collections\NES Eventos API - Batería de Pruebas\02. Planes Específicos y JWT-RBAC\GET -api-planes-especificos - Token Gerente Válido (200).request.yaml
+$kind: http-request
+name: GET /api/planes-especificos - Token Gerente Válido (200)
+url: "{{baseUrl}}/api/planes-especificos"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Permite consultar horario compartido (200)", function () {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.json()).to.be.an('array');
+      });
+    language: text/javascript
+order: 3000
+
+===== postman\collections\NES Eventos API - Batería de Pruebas\02. Planes Específicos y JWT-RBAC\GET -api-planes-especificos - Sin token (401).request.yaml
+$kind: http-request
+name: GET /api/planes-especificos - Sin token (401)
+url: "{{baseUrl}}/api/planes-especificos"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Rechaza petición sin token (401)", function () {
+          pm.response.to.have.status(401);
+      });
+    language: text/javascript
+order: 1000
+
+===== postman\collections\NES Eventos API - Batería de Pruebas\03. Eventos\POST -api-eventos-importar - Exceso 201 eventos (400).request.yaml
+$kind: http-request
+name: POST /api/eventos/importar - Exceso 201 eventos (400)
+url: "{{baseUrl}}/api/eventos/importar"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "eventos": []
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const arr = Array.from({length: 201}, (_, i) => ({ descripcion: 'Evento ' + i }));
+      pm.request.body.raw = JSON.stringify({ eventos: arr });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Rechaza más de 200 eventos (400)", function () {
+          pm.response.to.have.status(400);
+      });
+    language: text/javascript
+order: 7000
+
+===== postman\collections\NES Eventos API - Batería de Pruebas\02. Planes Específicos y JWT-RBAC\GET -api-planes-especificos-recursos - Cliente rechazado (403).request.yaml
+$kind: http-request
+name: GET /api/planes-especificos/recursos - Cliente rechazado (403)
+url: "{{baseUrl}}/api/planes-especificos/recursos?fecha=2026-12-20"
+method: GET
+queryParams:
+  fecha: 2026-12-20
+auth:
+  type: bearer
+  credentials:
+    token: "{{tokenCliente}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Rechaza acceso de cliente a recursos (403)", function () {
+          pm.response.to.have.status(403);
+      });
+    language: text/javascript
+order: 5000
+
+===== postman\collections\NES Eventos API - Batería de Pruebas\05. Inventario y Estado Equipos\POST -api-inventario-reservar - Reserva válida cantidad 1 (200).request.yaml
+$kind: http-request
+name: POST /api/inventario/reservar - Reserva válida cantidad 1 (200)
+url: "{{baseUrl}}/api/inventario/reservar"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "idInventario": "{{inventarioId}}",
+      "cantidadRequerida": 1,
+      "idPE": "{{eventoId}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Reserva válida devuelve 200", function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 5000
