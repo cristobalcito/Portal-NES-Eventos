@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 
 // Busca al usuario en la base de datos y devuelve su nombre y rol
 const obtenerRolUsuario = async (rut) => {

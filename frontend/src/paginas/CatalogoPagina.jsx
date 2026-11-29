@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import TarjetaPlanComponente from '../components/tarjetaPlanComponente.jsx';
-import VentanaEmergenteCatalogoComponente from '../components/ventanaEmergenteCatalogoComponente.jsx';
-import ConfirmacionPagina from '../components/ConfirmacionPagina';
-import NotificacionPagina from '../components/NotificacionPagina';
+import TarjetaPlanComponente from '../componentes/tarjetaPlanComponente.jsx';
+import VentanaEmergenteCatalogoComponente from '../componentes/ventanaEmergenteCatalogoComponente.jsx';
+import ConfirmacionPagina from '../componentes/ConfirmacionPagina';
+import NotificacionPagina from '../componentes/NotificacionPagina';
 
 import {
   obtenerPlanesBaseServicio,

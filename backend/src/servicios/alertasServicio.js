@@ -1,5 +1,5 @@
 
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 
 const TIPO_ALERTA = 'RECORDATORIO_LOGISTICO';
 const DIAS_DE_AVISO = 3;

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { mostrarPago } from '../components/datosTransferencia';
-import ConfirmacionPagina from '../components/ConfirmacionPagina';
-import ModalPersonalEventual from '../components/ModalPersonalEventual';
-import ModalWebpayComponente from '../components/modalWebpayComponente.jsx';
+import { mostrarPago } from '../componentes/datosTransferencia';
+import ConfirmacionPagina from '../componentes/ConfirmacionPagina';
+import ModalPersonalEventual from '../componentes/ModalPersonalEventual';
+import ModalWebpayComponente from '../componentes/modalWebpayComponente.jsx';
 import { obtenerCurriculumServicio } from '../servicios/personalExternoServicio.js';
+import { API_ROOT_URL as API_URL } from '../servicios/configuracionApi.js';
 
 export default function PersonalPagina({ puedeEditarFicha = false }) {
   const [personal, setPersonal] = useState([]);
@@ -44,7 +45,6 @@ export default function PersonalPagina({ puedeEditarFicha = false }) {
   });
   const [sueldosPagados, setSueldosPagados] = useState({});
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   const mostrarErrorFlotante = (textoError) => {
     setAlertaFlotante(textoError);

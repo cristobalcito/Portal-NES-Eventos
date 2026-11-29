@@ -9,21 +9,32 @@ const obtenerRangoFecha = (fecha) => {
 };
 
 const obtenerAsignacionesParaFecha = async (prisma, fecha, excluirEventoId) => {
+  const { obtenerFechasBloqueadas } = require('./agendaOperativaServicio');
   const rango = obtenerRangoFecha(fecha);
   if (!rango) throw new Error('La fecha para consultar recursos no es válida.');
 
-  return prisma.asignacionInventarioEvento.findMany({
+  const asignaciones = await prisma.asignacionInventarioEvento.findMany({
     where: {
       ...(excluirEventoId ? { planEspecificoId: { not: excluirEventoId } } : {}),
       planEspecifico: {
         is: {
-          fecha: { gte: rango.inicio, lt: rango.fin },
-          estadoCotizacion: { not: 'FINALIZADO' }
+          estadoCotizacion: { notIn: ['FINALIZADO', 'CANCELADO'] }
         }
       }
     },
-    select: { inventarioId: true, cantidad: true }
+    select: {
+      inventarioId: true,
+      cantidad: true,
+      planEspecifico: {
+        select: { fecha: true, horario: true }
+      }
+    }
   });
+
+  const fechaClave = rango.inicio.toISOString().slice(0, 10);
+  return asignaciones
+    .filter(({ planEspecifico }) => obtenerFechasBloqueadas(planEspecifico).includes(fechaClave))
+    .map(({ inventarioId, cantidad }) => ({ inventarioId, cantidad }));
 };
 
 module.exports = { obtenerRangoFecha, obtenerAsignacionesParaFecha };

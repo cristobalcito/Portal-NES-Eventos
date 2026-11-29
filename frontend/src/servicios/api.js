@@ -1,5 +1,7 @@
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+import { API_BASE_URL } from './configuracionApi.js';
+
+const API_URL = API_BASE_URL;
 
 export const clienteApi = {
   // POST: mantiene el funcionamiento del inicio de sesión

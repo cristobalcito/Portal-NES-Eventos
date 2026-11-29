@@ -1,6 +1,8 @@
 // src/servicios/usuarioServicio.js
 
-const API_URL = 'http://localhost:3000/api/usuarios'; // Ajusta a tu URL backend
+import { apiUrl } from './configuracionApi.js';
+
+const API_URL = apiUrl('usuarios');
 
 // El backend valida la identidad y el rol a partir del JWT.
 const obtenerHeaders = () => {

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { obtenerMisTrabajosServicio } from '../servicios/misTrabajosServicio.js';
+import {
+  obtenerMisTrabajosServicio,
+  confirmarAsistenciaServicio
+} from '../servicios/misTrabajosServicio.js';
 
 const obtenerClaveFecha = (fecha) => {
   if (!fecha) return '';
@@ -49,6 +52,7 @@ export default function MisTrabajosPagina() {
   const [trabajoSeleccionadoId, setTrabajoSeleccionadoId] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [confirmandoId, setConfirmandoId] = useState(null);
 
   useEffect(() => {
     const cargarTrabajos = async () => {
@@ -81,6 +85,23 @@ export default function MisTrabajosPagina() {
     trabajosVisibles.find((trabajo) => trabajo.id === trabajoSeleccionadoId) ||
     trabajosVisibles[0] ||
     null;
+
+  const confirmarAsistencia = async (trabajo) => {
+    setConfirmandoId(trabajo.id);
+    setError('');
+    try {
+      await confirmarAsistenciaServicio(trabajo.id);
+      setTrabajos((anteriores) => anteriores.map((asignacion) =>
+        asignacion.id === trabajo.id
+          ? { ...asignacion, confirmadaEn: new Date().toISOString() }
+          : asignacion
+      ));
+    } catch (err) {
+      setError(err.message || 'No se pudo confirmar la asistencia.');
+    } finally {
+      setConfirmandoId(null);
+    }
+  };
 
   return (
     <main
@@ -142,6 +163,32 @@ export default function MisTrabajosPagina() {
                 Selecciona un trabajo para ver sus detalles.
               </p>
             </div>
+            {trabajoSeleccionado && (
+              <div style={{ marginTop: '20px' }}>
+                {trabajoSeleccionado.confirmadaEn ? (
+                  <p role="status" style={{ color: '#166534', margin: 0 }}>
+                    Asistencia confirmada el {new Date(trabajoSeleccionado.confirmadaEn).toLocaleString('es-CL')}.
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={confirmandoId === trabajoSeleccionado.id}
+                    onClick={() => confirmarAsistencia(trabajoSeleccionado)}
+                    style={{
+                      padding: '10px 16px',
+                      backgroundColor: '#166534',
+                      color: '#fff',
+                      border: 0,
+                      borderRadius: '8px',
+                      fontWeight: 600,
+                      cursor: confirmandoId === trabajoSeleccionado.id ? 'wait' : 'pointer'
+                    }}
+                  >
+                    {confirmandoId === trabajoSeleccionado.id ? 'Confirmando...' : 'Confirmar asistencia'}
+                  </button>
+                )}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
                 type="button"

@@ -10,11 +10,23 @@ var { verificarGerenteGeneral } = require('../middlewares/verificarGerenteGenera
 var { autenticarToken, autorizarRoles } = require('../middlewares/auth');
 
 var permitirGestionUsuarios = autorizarRoles('GERENTE_GENERAL');
+var permitirVerPersonalEventual = autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES');
+var permitirCrearUsuarios = autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES');
+var limitarCreacionJefe = function(req, res, next) {
+  if (req.roles?.includes('GERENTE_GENERAL')) return next();
+  if (req.roles?.includes('JEFE_OPERACIONES') && req.body?.rol === 'PERSONAL_EVENTUAL') {
+    return next();
+  }
+  return res.status(403).json({
+    exito: false,
+    mensaje: 'El Jefe de Operaciones solo puede crear cuentas de Personal Eventual.'
+  });
+};
 
-// Todas las rutas quedan protegidas exclusivamente para el GERENTE_GENERAL
-router.get('/', autenticarToken, permitirGestionUsuarios, obtenerUsuarios);
-router.post('/', autenticarToken, permitirGestionUsuarios, crearUsuario);
-router.put('/:rut', autenticarToken, permitirGestionUsuarios, modificarUsuario);
-router.delete('/:rut', autenticarToken, permitirGestionUsuarios, eliminarUsuario);
+// El Jefe de Operaciones solo puede gestionar cuentas de Personal Eventual.
+router.get('/', autenticarToken, permitirVerPersonalEventual, obtenerUsuarios);
+router.post('/', autenticarToken, permitirCrearUsuarios, limitarCreacionJefe, crearUsuario);
+router.put('/:rut', autenticarToken, permitirVerPersonalEventual, modificarUsuario);
+router.delete('/:rut', autenticarToken, permitirVerPersonalEventual, eliminarUsuario);
 
 module.exports = router;

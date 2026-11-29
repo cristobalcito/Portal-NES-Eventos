@@ -8,8 +8,7 @@ const estadoInicial = {
   taller: '',
   fechaEnvio: '',
   fechaRetornoEstimada: '',
-  costoReparacion: '',
-  aprobadoPor: ''
+  costoReparacion: ''
 };
 
 // Formulario para enviar un equipo a mantención o editar los datos del servicio técnico.
@@ -33,8 +32,7 @@ export default function ModalMantencion({ isOpen, onClose, onGuardar, equipos = 
             taller: mantencion.taller || '',
             fechaEnvio: aFechaInput(mantencion.fechaEnvio),
             fechaRetornoEstimada: aFechaInput(mantencion.fechaRetornoEstimada),
-            costoReparacion: String(mantencion.costoReparacion ?? ''),
-            aprobadoPor: mantencion.aprobadoPor || ''
+            costoReparacion: String(mantencion.costoReparacion ?? '')
           }
         : { ...estadoInicial, fechaEnvio: aFechaInput(new Date()) }
     );
@@ -62,7 +60,6 @@ export default function ModalMantencion({ isOpen, onClose, onGuardar, equipos = 
     if (formData.fechaRetornoEstimada < formData.fechaEnvio) return 'El retorno no puede ser antes del envío.';
     const costo = Number(formData.costoReparacion);
     if (formData.costoReparacion === '' || Number.isNaN(costo) || costo < 0) return 'El costo debe ser mayor o igual a 0.';
-    if (!formData.aprobadoPor.trim()) return 'Indica quién aprobó el gasto.';
     return '';
   };
 
@@ -82,8 +79,7 @@ export default function ModalMantencion({ isOpen, onClose, onGuardar, equipos = 
       // El envío se guarda al mediodía y el retorno al final del día (hora local)
       fechaEnvio: new Date(`${formData.fechaEnvio}T12:00:00`).toISOString(),
       fechaRetornoEstimada: new Date(`${formData.fechaRetornoEstimada}T23:59:59`).toISOString(),
-      costoReparacion: Number(formData.costoReparacion),
-      aprobadoPor: formData.aprobadoPor.trim()
+      costoReparacion: Number(formData.costoReparacion)
     };
 
     try {
@@ -159,17 +155,13 @@ export default function ModalMantencion({ isOpen, onClose, onGuardar, equipos = 
             </div>
           </div>
 
-          <div style={estilos.fila}>
-            <div style={{ flex: 1 }}>
-              <label style={estilos.label}>Costo de reparación (CLP) *</label>
-              <input type="number" min="0" name="costoReparacion" value={formData.costoReparacion} onChange={handleChange}
-                style={estilos.input} placeholder="Ej: 85000" />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={estilos.label}>Gasto aprobado por *</label>
-              <input type="text" name="aprobadoPor" value={formData.aprobadoPor} onChange={handleChange}
-                style={estilos.input} placeholder="Ej: Gerente General" />
-            </div>
+          <div>
+            <label style={estilos.label}>Costo de reparación (CLP) *</label>
+            <input type="number" min="0" name="costoReparacion" value={formData.costoReparacion} onChange={handleChange}
+              style={estilos.input} placeholder="Ej: 85000" />
+            <p style={{ margin: '6px 0 0', color: '#8a4b00', fontSize: '13px' }}>
+              El gasto quedará pendiente hasta que lo autorice el Gerente General.
+            </p>
           </div>
 
           {error && <p style={estilos.error}>{error}</p>}

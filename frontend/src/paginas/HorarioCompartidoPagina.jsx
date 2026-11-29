@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   obtenerPlanesEspecificosServicio,
   obtenerRecursosHorarioServicio
@@ -88,6 +88,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
   const [avisoCliente, setAvisoCliente] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('TODOS');
+  const cargandoEventosInicial = useRef(true);
 
   const sesion = obtenerSesionUsuario(usuario);
   const esCliente = sesion.rol === 'CLIENTE';
@@ -125,22 +126,36 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   }, [esEquipoInterno]);
 
   useEffect(() => {
+    let activo = true;
     const cargarDatos = async () => {
       try {
-        setCargando(true);
-        setErrorApi(false);
         const respuesta = await obtenerPlanesEspecificosServicio();
         const lista = respuesta.datos || respuesta;
-        setEventos(Array.isArray(lista) ? lista : []);
+        if (activo) {
+          setErrorApi(false);
+          setEventos(Array.isArray(lista) ? lista : []);
+        }
       } catch (err) {
         console.warn('No se pudieron obtener los datos de la API:', err);
-        setErrorApi(true);
-        setEventos([]);
+        if (activo) {
+          setErrorApi(true);
+          setEventos([]);
+        }
       } finally {
-        setCargando(false);
+        if (activo && cargandoEventosInicial.current) {
+          setCargando(false);
+          cargandoEventosInicial.current = false;
+        }
       }
     };
+
+    setCargando(true);
     cargarDatos();
+    const intervalo = window.setInterval(cargarDatos, 30000);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
   }, []);
 
   useEffect(() => {
@@ -149,9 +164,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
     let activo = true;
     const cargarRecursos = async () => {
       try {
-        setCargandoRecursos(true);
         setErrorRecursos('');
-        setRecursos([]);
         const respuesta = await obtenerRecursosHorarioServicio(diaSeleccionado.fecha);
         if (activo) setRecursos(Array.isArray(respuesta) ? respuesta : []);
       } catch (error) {
@@ -164,9 +177,12 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
       }
     };
 
+    setCargandoRecursos(true);
     cargarRecursos();
+    const intervalo = window.setInterval(cargarRecursos, 30000);
     return () => {
       activo = false;
+      window.clearInterval(intervalo);
     };
   }, [esEquipoInterno, diaSeleccionado?.fecha]);
 
@@ -192,14 +208,16 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   const eventosVisibles = Array.isArray(eventos)
     ? eventos.filter((ev) => {
         if (esPersonalEventual) {
-          const personalTexto = (ev.personal || '').toLowerCase();
-          const rutAsignado = (ev.rutPersonal || ev.personalRut || '').toLowerCase();
-          const coincidePersonal =
-            (!sesion.nombre && !sesion.rut) ||
-            (sesion.nombre && personalTexto.includes(sesion.nombre)) ||
-            (sesion.rut && rutAsignado === sesion.rut);
-          if (!coincidePersonal) return false;
-        }
+            if (!ev.asignacion) {
+              const personalTexto = (ev.personal || '').toLowerCase();
+              const rutAsignado = (ev.rutPersonal || ev.personalRut || '').toLowerCase();
+              const coincidePersonal =
+                (!sesion.nombre && !sesion.rut) ||
+                (sesion.nombre && personalTexto.includes(sesion.nombre)) ||
+                (sesion.rut && rutAsignado === sesion.rut);
+              if (!coincidePersonal) return false;
+            }
+          }
 
         if (esEquipoInterno && filtroEstado !== 'TODOS') {
           const raw = ev.estadoCotizacion || ev.estado || ev.estadoEvento || ev.etapa || 'COTIZADO';
@@ -228,13 +246,15 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
 
   const eventosPorFecha = {};
   eventosVisibles.forEach((ev) => {
-    const fechaClave = extraerFechaClave(ev.fecha);
-    if (fechaClave) {
+    const fechas = Array.isArray(ev.fechasBloqueadas) && ev.fechasBloqueadas.length
+      ? ev.fechasBloqueadas
+      : [extraerFechaClave(ev.fecha)];
+    fechas.filter(Boolean).forEach((fechaClave) => {
       if (!eventosPorFecha[fechaClave]) {
         eventosPorFecha[fechaClave] = [];
       }
-      eventosPorFecha[fechaClave].push(ev);
-    }
+      eventosPorFecha[fechaClave].push({ ...ev, fechaCalendario: fechaClave });
+    });
   });
 
   const nombresMeses = [
@@ -377,7 +397,8 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
         (vehiculo.reservas || [])
           .filter((reserva) =>
             reserva.estado === 'RESERVADO' &&
-            extraerFechaClave(reserva.planEspecifico?.fecha || reserva.fechaReserva) === diaSeleccionado.fecha
+            (reserva.planEspecifico?.fechasBloqueadas?.includes(diaSeleccionado.fecha) ||
+              extraerFechaClave(reserva.planEspecifico?.fecha || reserva.fechaReserva) === diaSeleccionado.fecha)
           )
           .map((reserva) => ({ ...reserva, patente: vehiculo.patente }))
       )
@@ -416,16 +437,6 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <h1 style={{ color: '#523354', margin: 0, fontSize: '1.8rem' }}>Horario Compartido</h1>
-            <span style={{
-              fontSize: '0.75rem',
-              padding: '3px 10px',
-              borderRadius: '12px',
-              fontWeight: 'bold',
-              backgroundColor: esCliente ? '#e0f2fe' : esPersonalEventual ? '#fef3c7' : '#f3e8ff',
-              color: esCliente ? '#0369a1' : esPersonalEventual ? '#92400e' : '#6b21a8'
-            }}>
-              {esCliente ? 'Vista Cliente' : esPersonalEventual ? 'Mis Eventos Asignados' : 'Vista Operativa'}
-            </span>
           </div>
           <p style={{ color: '#666', margin: '4px 0 0 0', fontSize: '0.9rem' }}>
             {esCliente
@@ -583,10 +594,10 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                   boxSizing: 'border-box',
                   backgroundColor: mostrarAlertaConflicto
                     ? '#fee2e2'
-                    : tieneOcupacion
-                    ? '#fde8e8'
                     : esCliente && esPasado
                     ? '#f1f5f9'
+                    : tieneOcupacion
+                    ? '#fde8e8'
                     : esCliente
                     ? '#f0fdf4'
                     : '#f8fafc',
@@ -594,10 +605,10 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     ? '2px solid #b3261e'
                     : mostrarAlertaConflicto
                     ? '2px solid #dc2626'
-                    : tieneOcupacion
-                    ? '1px solid #f87171'
                     : esCliente && esPasado
                     ? '1px solid #cbd5e1'
+                    : tieneOcupacion
+                    ? '1px solid #f87171'
                     : esCliente
                     ? '1px solid #bbf7d0'
                     : '1px solid #e2e8f0',
@@ -620,10 +631,10 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     backgroundColor: esHoy ? '#523354' : 'transparent',
                     color: esHoy
                       ? '#ffffff'
-                      : tieneOcupacion
-                      ? '#991b1b'
                       : esCliente && esPasado
                       ? '#64748b'
+                      : tieneOcupacion
+                      ? '#991b1b'
                       : esCliente
                       ? '#166534'
                       : '#334155',
@@ -637,13 +648,17 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                   {tieneOcupacion ? (
                     <span style={{
                       fontSize: '10px',
-                      backgroundColor: mostrarAlertaConflicto ? '#b91c1c' : '#ef4444',
+                      backgroundColor: esCliente && esPasado
+                        ? '#64748b'
+                        : mostrarAlertaConflicto ? '#b91c1c' : '#ef4444',
                       color: '#fff',
                       borderRadius: '10px',
                       padding: '1px 6px',
                       fontWeight: 'bold'
                     }}>
-                      {mostrarAlertaConflicto
+                      {esCliente && esPasado
+                        ? 'Pasado'
+                        : mostrarAlertaConflicto
                         ? 'Conflicto'
                         : esPersonalEventual
                         ? 'Asignado'

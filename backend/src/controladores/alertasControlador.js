@@ -1,5 +1,5 @@
 
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const { generarAlertasLogisticas } = require('../servicios/alertasServicio');
 const { TIPOS_OPERATIVOS, actualizarAlertasOperativas } = require('../servicios/alertasOperativasServicio');
 

@@ -44,6 +44,7 @@ model Cliente {
   usuario               Usuario                @relation(fields: [rut], references: [rut], onDelete: Cascade)
   fono                  String
   encuestasSatisfaccion EncuestaSatisfaccion[]
+  pagos                 PagoEvento[]
   alertas               Alerta[]
   planesEspecificos     PlanEspecifico[]
 }
@@ -129,7 +130,18 @@ model PlanEspecifico {
   cliente           Cliente?          @relation(fields: [clienteRut], references: [rut], onDelete: SetNull)
   planBaseId        Int?
   planBase          PlanBase?          @relation(fields: [planBaseId], references: [idPL])
+  descuentoAnterior Float?
+  descuentoAprobadoPor String?
+  descuentoAprobadoEn DateTime?
+  motivoDescuento   String?
+  aprobacionFinalPor String?
+  aprobacionFinalEn DateTime?
+  actaAceptadaEn    DateTime?
+  actaNombre        String?
+  actaRut           String?
   horario           Horario?
+  pagos             PagoEvento[]
+  encuesta          EncuestaSatisfaccion?
   equiposArrendados EquipoArrendado[]
   asignacionesInventario AsignacionInventarioEvento[]
   alertas           Alerta[]
@@ -151,11 +163,35 @@ model Horario {
 // Misceláneo
 
 model EncuestaSatisfaccion {
-  idES        Int      @id @default(autoincrement())
-  nota        Float
-  descripcion String
-  clienteRut  String?
-  cliente     Cliente? @relation(fields: [clienteRut], references: [rut])
+  idES             Int             @id @default(autoincrement())
+  nota             Float
+  descripcion      String
+  clienteRut       String?
+  cliente          Cliente?        @relation(fields: [clienteRut], references: [rut])
+  planEspecificoId Int?            @unique
+  planEspecifico   PlanEspecifico? @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+}
+
+model PagoEvento {
+  id                  Int            @id @default(autoincrement())
+  planEspecificoId    Int
+  clienteRut          String
+  monto               Float
+  estado              String         @default("PAGADO")
+  codigoAutorizacion  String         @unique
+  metodoPago          String
+  banco               String?
+  ultimos4Digitos     String?
+  cuotas              Int            @default(1)
+  simulado            Boolean        @default(true)
+  fechaPago           DateTime       @default(now())
+  reembolsadoEn       DateTime?
+  reembolsadoPor      String?
+  planEspecifico      PlanEspecifico @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  cliente             Cliente        @relation(fields: [clienteRut], references: [rut], onDelete: Cascade)
+
+  @@index([planEspecificoId])
+  @@index([clienteRut])
 }
 
 model Alerta {
@@ -222,7 +258,8 @@ model Mantencion {
   fechaRetornoEstimada DateTime
   fechaRetornoReal     DateTime?
   costoReparacion      Float
-  aprobadoPor          String
+  aprobadoPor          String?
+  estadoAprobacion     String     @default("PENDIENTE")
   estado               String     @default("en mantención")
   finalizadoPor        String?
   createdAt            DateTime   @default(now())
@@ -290,6 +327,7 @@ model AsignacionPersonal {
   descripcionTrabajo String?
   sueldoAsignado   Int?
   fechaAsignacion  DateTime         @db.Date
+  confirmadaEn     DateTime?
   creadoEn         DateTime         @default(now())
 
   @@unique([personalRut, planEspecificoId])

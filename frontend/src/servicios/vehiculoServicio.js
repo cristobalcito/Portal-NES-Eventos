@@ -1,5 +1,6 @@
-const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-export const BASE_URL = RAW_API_URL.replace(/\/api.*$/, '').replace(/\/+$/, '');
+import { API_ROOT_URL } from './configuracionApi.js';
+
+export const BASE_URL = API_ROOT_URL;
 
 const obtenerHeaders = (incluirJson = false) => {
   const token = localStorage.getItem('token') || '';

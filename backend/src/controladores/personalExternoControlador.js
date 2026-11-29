@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 
 const LICENCIAS_VALIDAS = [
   'Clase B',

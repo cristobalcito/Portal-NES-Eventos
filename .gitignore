@@ -377,3 +377,4 @@ postman/environments/Local.environment.yaml
 postman/globals/workspace.globals.yaml
 .postman/resources.yaml
 REPORTE_PRUEBAS_API.md
+backend/pruebas/agendaOperativa.test.js

@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+const prisma = require('../infraestructura/prisma');
 const {
   MAX_VEHICULOS_SIN_COSTO,
   COSTO_VEHICULO_ADICIONAL
@@ -99,6 +99,7 @@ const obtenerMisTrabajos = async (req, res) => {
             descripcionTrabajo: true,
             sueldoAsignado: true,
             fechaAsignacion: true,
+            confirmadaEn: true,
             planEspecifico: {
               select: {
                 idPE: true,
@@ -124,6 +125,29 @@ const obtenerMisTrabajos = async (req, res) => {
   } catch (error) {
     console.error('Error al obtener los trabajos del personal eventual:', error);
     return res.status(500).json({ mensaje: 'No se pudieron obtener tus trabajos asignados.' });
+  }
+};
+
+const confirmarAsistencia = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ mensaje: 'El ID de la asignación no es válido.' });
+    }
+
+    const resultado = await prisma.asignacionPersonal.updateMany({
+      where: { id, personalRut: req.usuario.rut },
+      data: { confirmadaEn: new Date() }
+    });
+
+    if (resultado.count === 0) {
+      return res.status(404).json({ mensaje: 'No se encontró una asignación tuya con ese ID.' });
+    }
+
+    return res.status(200).json({ mensaje: 'Asistencia confirmada correctamente.' });
+  } catch (error) {
+    console.error('Error al confirmar asistencia:', error);
+    return res.status(500).json({ mensaje: 'No se pudo confirmar la asistencia.' });
   }
 };
 
@@ -511,6 +535,7 @@ const eliminarAsignacionPersonal = async (req, res) => {
 module.exports = {
   obtenerPersonal,
   obtenerMisTrabajos,
+  confirmarAsistencia,
   crearPersonal,
   asignarPersonalAEvento,
   actualizarAsignacionPersonal,

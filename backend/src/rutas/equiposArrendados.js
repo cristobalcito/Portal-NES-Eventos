@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const { permitirGestionOperativa } = require('../middlewares/permisosOperativos');
 const multer = require('multer');
 const {
   CARPETA_GARANTIAS,
@@ -45,10 +46,10 @@ const recibirGarantia = (req, res, next) => {
   });
 };
 
-router.get('/', obtenerEquiposArrendados);
-router.post('/', recibirGarantia, registrarEquipoArrendado);
-router.get('/:id/garantia', descargarGarantia);
-router.patch('/:id/devolver', marcarDevuelto);
-router.delete('/:id', eliminarEquipoArrendado);
+router.get('/', ...permitirGestionOperativa, obtenerEquiposArrendados);
+router.post('/', ...permitirGestionOperativa, recibirGarantia, registrarEquipoArrendado);
+router.get('/:id/garantia', ...permitirGestionOperativa, descargarGarantia);
+router.patch('/:id/devolver', ...permitirGestionOperativa, marcarDevuelto);
+router.delete('/:id', ...permitirGestionOperativa, eliminarEquipoArrendado);
 
 module.exports = router;

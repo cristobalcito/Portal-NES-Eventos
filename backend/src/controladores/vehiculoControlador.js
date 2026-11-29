@@ -1,5 +1,6 @@
-var prisma = require('../lib/prisma');
+var prisma = require('../infraestructura/prisma');
 var { normalizarPatente } = require('../servicios/patenteServicio');
+var { obtenerFechasBloqueadas } = require('../servicios/agendaOperativaServicio');
 var {
   MAX_VEHICULOS_SIN_COSTO,
   COSTO_VEHICULO_ADICIONAL
@@ -35,13 +36,26 @@ var obtenerVehiculos = async (req, res) => {
       orderBy: { creadoEn: 'desc' },
       include: {
         reservas: {
-          where: { estado: 'RESERVADO' },
+          where: {
+            estado: 'RESERVADO',
+            planEspecifico: {
+              is: { estadoCotizacion: { notIn: ['CANCELADO', 'FINALIZADO'] } }
+            }
+          },
           include: {
             conductor: {
               select: { rut: true, nombre: true, email: true }
             },
             planEspecifico: {
-              select: { idPE: true, descripcion: true, lugar: true, fecha: true, costoTotal: true }
+              select: {
+                idPE: true,
+                descripcion: true,
+                lugar: true,
+                fecha: true,
+                costoTotal: true,
+                estadoCotizacion: true,
+                horario: true
+              }
             }
           },
           orderBy: { creadoEn: 'desc' }
@@ -49,9 +63,22 @@ var obtenerVehiculos = async (req, res) => {
       }
     });
 
+    var vehiculosConBloqueos = vehiculos.map((vehiculo) => ({
+      ...vehiculo,
+      reservas: vehiculo.reservas.map((reserva) => ({
+        ...reserva,
+        planEspecifico: reserva.planEspecifico
+          ? {
+              ...reserva.planEspecifico,
+              fechasBloqueadas: obtenerFechasBloqueadas(reserva.planEspecifico)
+            }
+          : null
+      }))
+    }));
+
     return res.status(200).json({
       exito: true,
-      datos: vehiculos
+      datos: vehiculosConBloqueos
     });
   } catch (error) {
     console.error('Error al obtener vehículos:', error);
@@ -66,6 +93,23 @@ var obtenerVehiculos = async (req, res) => {
 var obtenerOpcionesReserva = async (req, res) => {
   try {
     var patenteQuery = req.query.patente ? normalizarPatente(req.query.patente) : null;
+    var fechaQuery = typeof req.query.fecha === 'string' ? req.query.fecha : null;
+    const excluirEventoId = req.query.excluirEventoId === undefined
+      ? null
+      : Number(req.query.excluirEventoId);
+    const fechaParseada = fechaQuery ? new Date(`${fechaQuery}T00:00:00.000Z`) : null;
+    if (req.query.excluirEventoId !== undefined &&
+        (!Number.isInteger(excluirEventoId) || excluirEventoId <= 0)) {
+      return res.status(400).json({ exito: false, mensaje: 'El evento a excluir no es válido.' });
+    }
+    if (fechaQuery && (
+      !/^\d{4}-\d{2}-\d{2}$/.test(fechaQuery) ||
+      Number.isNaN(fechaParseada.getTime()) ||
+      fechaParseada.toISOString().slice(0, 10) !== fechaQuery
+    )) {
+      return res.status(400).json({ exito: false, mensaje: 'La fecha indicada no es válida.' });
+    }
+
     var licenciaRequerida = null;
 
     if (patenteQuery) {
@@ -88,13 +132,13 @@ var obtenerOpcionesReserva = async (req, res) => {
         personalEventual: {
           include: {
             asignaciones: {
-              include: { planEspecifico: { select: { fecha: true } } }
+              include: { planEspecifico: { select: { idPE: true, fecha: true } } }
             }
           }
         },
         reservasVehiculos: {
           where: { estado: 'RESERVADO' },
-          include: { planEspecifico: { select: { fecha: true } } }
+          include: { planEspecifico: { select: { idPE: true, fecha: true } } }
         }
       },
       orderBy: { nombre: 'asc' }
@@ -117,11 +161,13 @@ var obtenerOpcionesReserva = async (req, res) => {
         return true;
       })
       .map((u) => {
-        var diasAsignaciones = (u.personalEventual.asignaciones || []).map((a) =>
-          obtenerDiaLocalChile(a.planEspecifico.fecha)
+        var diasAsignaciones = (u.personalEventual.asignaciones || [])
+          .filter((a) => a.planEspecifico.idPE !== excluirEventoId)
+          .map((a) => obtenerDiaLocalChile(a.planEspecifico.fecha)
         );
-        var diasReservas = (u.reservasVehiculos || []).map((r) =>
-          obtenerDiaLocalChile(r.planEspecifico.fecha)
+        var diasReservas = (u.reservasVehiculos || [])
+          .filter((r) => r.planEspecifico.idPE !== excluirEventoId)
+          .map((r) => obtenerDiaLocalChile(r.planEspecifico.fecha)
         );
 
         return {
@@ -153,11 +199,45 @@ var obtenerOpcionesReserva = async (req, res) => {
       vehiculosReservados: ev.reservasVehiculos.length
     }));
 
+    var vehiculosRaw = await prisma.vehiculo.findMany({
+      orderBy: { patente: 'asc' },
+      include: {
+        reservas: {
+          where: {
+            estado: 'RESERVADO',
+            ...(excluirEventoId && { planEspecificoId: { not: excluirEventoId } }),
+            planEspecifico: {
+              is: { estadoCotizacion: { notIn: ['CANCELADO', 'FINALIZADO'] } }
+            }
+          },
+          select: {
+            planEspecifico: { select: { idPE: true, fecha: true } }
+          }
+        }
+      }
+    });
+    var vehiculos = vehiculosRaw.map((vehiculo) => {
+      var diasOcupados = [...new Set(vehiculo.reservas
+        .filter((reserva) => reserva.planEspecifico.idPE !== excluirEventoId)
+        .map((reserva) => obtenerDiaLocalChile(reserva.planEspecifico.fecha)
+      ))];
+      return {
+        patente: vehiculo.patente,
+        tipoAuto: vehiculo.tipoAuto,
+        tipoLicencia: vehiculo.tipoLicencia,
+        enMantencion: vehiculo.enMantencion,
+        diasOcupados,
+        disponibleParaFecha: !vehiculo.enMantencion &&
+          (!fechaQuery || !diasOcupados.includes(fechaQuery))
+      };
+    });
+
     return res.status(200).json({
       exito: true,
       datos: {
         conductores,
         eventos,
+        vehiculos,
         licenciaRequerida,
         maxVehiculosSinCosto: MAX_VEHICULOS_SIN_COSTO,
         costoVehiculoAdicional: COSTO_VEHICULO_ADICIONAL

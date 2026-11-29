@@ -37,6 +37,6 @@ router.get('/:rut/curriculum', autenticarToken, permitirGestionPersonal, persona
 router.get('/', autenticarToken, permitirGestionPersonal, personalExternoControlador.obtenerPersonal);
 
 // Ruta para actualizar todo el personal eventual registrado
-router.patch('/:rut', autenticarToken, autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES'), leerAdjunto, personalExternoControlador.registrarPersonal);
+router.patch('/:rut', autenticarToken, permitirGestionPersonal, leerAdjunto, personalExternoControlador.registrarPersonal);
 
 module.exports = router;
