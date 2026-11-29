@@ -51,7 +51,7 @@ export default function MisEventosClientePagina() {
       setMensaje(resultado.mensaje);
       await cargarEventos();
     } catch (err) {
-      throw new Error(err.message || 'No se pudo guardar el pago simulado.');
+      throw new Error(err.message || 'No se pudo guardar el pago.');
     }
   };
 
@@ -100,7 +100,7 @@ export default function MisEventosClientePagina() {
       <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
         <h1 style={{ color: '#523354' }}>Mis eventos y cotizaciones</h1>
         <p style={{ color: '#475569' }}>
-          Consulta tus cotizaciones y eventos. Los pagos de esta plataforma son simulados y no generan cargos reales.
+          Consulta tus cotizaciones y eventos.
         </p>
         {mensaje && <p role="status" style={{ color: '#166534', background: '#dcfce7', padding: '12px', borderRadius: '8px' }}>{mensaje}</p>}
         {error && <p role="alert" style={{ color: '#991b1b', background: '#fee2e2', padding: '12px', borderRadius: '8px' }}>{error}</p>}
@@ -144,7 +144,7 @@ export default function MisEventosClientePagina() {
                       onClick={() => setPagoSeleccionado(evento)}
                       style={{ marginTop: '16px', marginRight: '8px', padding: '10px 14px', border: 0, borderRadius: '8px', background: '#523354', color: '#fff', cursor: 'pointer' }}
                     >
-                      Pagar saldo simulado
+                      Pagar saldo pendiente de {formatearPesos(evento.saldoPendiente)}
                     </button>
                   )}
                   {evento.estadoCotizacion === 'FINALIZADO' && (
