@@ -327,6 +327,11 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   const manejarClicDia = (fechaClave, tieneOcupacion, analisis) => {
     if (esCliente) {
       const fechaTexto = formatearFechaLegible(fechaClave);
+      if (fechaClave < claveHoy) {
+        setAvisoCliente(`El día ${fechaTexto} ya pasó y no está disponible para agendar.`);
+        return;
+      }
+
       const eventosPropios = (eventosPorFecha[fechaClave] || []).filter((evento) => evento.esPropio);
       setAvisoCliente(
         eventosPropios.length > 0
@@ -389,6 +394,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
     ? [
         { etiqueta: 'Disponible', bg: '#f0fdf4', border: '#bbf7d0' },
         { etiqueta: 'Reservado', bg: '#fde8e8', border: '#f87171' },
+        { etiqueta: 'Fecha pasada', bg: '#f1f5f9', border: '#cbd5e1' },
         { etiqueta: 'Día actual', bg: '#523354', border: '#523354' },
       ]
     : esPersonalEventual
@@ -558,6 +564,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
             const diaStr = String(numeroDia).padStart(2, '0');
             const fechaClave = `${ano}-${mesStr}-${diaStr}`;
             const esHoy = fechaClave === claveHoy;
+            const esPasado = fechaClave < claveHoy;
 
             const listaEventosDia = eventosPorFecha[fechaClave] || [];
             const tieneOcupacion = listaEventosDia.length > 0;
@@ -578,6 +585,8 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     ? '#fee2e2'
                     : tieneOcupacion
                     ? '#fde8e8'
+                    : esCliente && esPasado
+                    ? '#f1f5f9'
                     : esCliente
                     ? '#f0fdf4'
                     : '#f8fafc',
@@ -587,12 +596,14 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     ? '2px solid #dc2626'
                     : tieneOcupacion
                     ? '1px solid #f87171'
+                    : esCliente && esPasado
+                    ? '1px solid #cbd5e1'
                     : esCliente
                     ? '1px solid #bbf7d0'
                     : '1px solid #e2e8f0',
                   outline: esHoy ? '2px solid #523354' : 'none',
                   outlineOffset: '1px',
-                  cursor: tieneOcupacion || esCliente ? 'pointer' : 'default',
+                  cursor: tieneOcupacion || (esCliente && !esPasado) ? 'pointer' : 'default',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -607,7 +618,15 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     height: esHoy ? '24px' : 'auto',
                     borderRadius: esHoy ? '50%' : '0',
                     backgroundColor: esHoy ? '#523354' : 'transparent',
-                    color: esHoy ? '#ffffff' : tieneOcupacion ? '#991b1b' : esCliente ? '#166534' : '#334155',
+                    color: esHoy
+                      ? '#ffffff'
+                      : tieneOcupacion
+                      ? '#991b1b'
+                      : esCliente && esPasado
+                      ? '#64748b'
+                      : esCliente
+                      ? '#166534'
+                      : '#334155',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center'
@@ -634,13 +653,13 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     esCliente && (
                       <span style={{
                         fontSize: '10px',
-                        backgroundColor: '#22c55e',
+                        backgroundColor: esPasado ? '#94a3b8' : '#22c55e',
                         color: '#fff',
                         borderRadius: '10px',
                         padding: '1px 6px',
                         fontWeight: 'bold'
                       }}>
-                        Disponible
+                        {esPasado ? '-----' : 'Disponible'}
                       </span>
                     )
                   )}
