@@ -923,9 +923,6 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                         ))}
                       </div>
                     )}
-                    <p style={{ margin: '8px 0 0', color: '#64748b' }}>
-                      La flota se actualiza automáticamente cada 30 segundos. Las reservas bloquean el vehículo durante toda la fecha del evento.
-                    </p>
                   </>
                 )}
               </section>
