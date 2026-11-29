@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { autenticarToken } = require('../middlewares/auth');
+const { autenticarToken, autorizarRoles } = require('../middlewares/auth');
+const editarEvento = [autenticarToken, autorizarRoles('GERENTE_GENERAL', 'JEFE_OPERACIONES', 'PRODUCCION_OPERACIONES', 'COMERCIAL_OPERACIONES')];
 const {
   crearPlanEspecifico,
   modificarPlanEspecifico,
@@ -26,8 +27,8 @@ router.put('/:idPE', modificarPlanEspecifico);
 router.delete('/:idPE', eliminarPlanEspecifico);
 
 
-router.put('/:id/ajustar-asistentes', ajustarAsistentes);
+router.put('/:id/ajustar-asistentes', ...editarEvento, ajustarAsistentes);
 
-router.put('/:id/reprogramar-fecha', reprogramarFecha);
+router.put('/:id/reprogramar-fecha', ...editarEvento, reprogramarFecha);
 
 module.exports = router;

@@ -43,7 +43,13 @@ const autorizarRoles = (...rolesPermitidos) => {
 
     const roles = [];
     if (usuario?.gerenteGeneral) roles.push('GERENTE_GENERAL');
-    if (usuario?.personalOperaciones) roles.push('PERSONAL_OPERACIONES');
+    if (usuario?.personalOperaciones) {
+      roles.push('PERSONAL_OPERACIONES');
+      const especialidad = usuario.personalOperaciones.especialidad?.trim().toLowerCase();
+      if (especialidad === 'jefe') roles.push('JEFE_OPERACIONES');
+      if (especialidad === 'produccion') roles.push('PRODUCCION_OPERACIONES');
+      if (especialidad === 'comercial') roles.push('COMERCIAL_OPERACIONES');
+    }
     if (usuario?.personalEventual) roles.push('PERSONAL_EVENTUAL');
 
     if (!rolesPermitidos.some(rol => roles.includes(rol))) {

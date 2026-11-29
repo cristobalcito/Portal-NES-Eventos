@@ -14,7 +14,8 @@ const {
 
 const permitirGestionAlertas = autorizarRoles(
   'GERENTE_GENERAL',
-  'PERSONAL_OPERACIONES',
+  'JEFE_OPERACIONES',
+  'PRODUCCION_OPERACIONES',
   'PERSONAL_EVENTUAL'
 );
 
