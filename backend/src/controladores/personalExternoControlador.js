@@ -1,8 +1,49 @@
 const prisma = require('../lib/prisma');
 
+const LICENCIAS_VALIDAS = [
+  'Clase B',
+  'Clase A2',
+  'Clase A3',
+  'Clase A4',
+  'Clase A5',
+  'Clase D'
+];
+
+const parsearLicencias = (valor) => {
+  if (!valor) return [];
+  let lista = [];
+
+  if (Array.isArray(valor)) {
+    lista = valor;
+  } else if (typeof valor === 'string') {
+    const texto = valor.trim();
+    if (!texto) return [];
+    if (texto.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(texto);
+        lista = Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        lista = [];
+      }
+    } else {
+      lista = texto.split(',').map((item) => item.trim());
+    }
+  }
+
+  return [...new Set(lista.filter((lic) => LICENCIAS_VALIDAS.includes(lic)))];
+};
+
 const incluirFicha = {
   curriculum: { select: { rut: true } },
-  usuario: { select: { rut: true, nombre: true, email: true } }
+  usuario: { select: { rut: true, nombre: true, email: true } },
+  asignaciones: {
+    include: {
+      planEspecifico: {
+        select: { idPE: true, descripcion: true, fecha: true, lugar: true }
+      }
+    },
+    orderBy: { fechaAsignacion: 'asc' }
+  }
 };
 
 /**
@@ -15,15 +56,16 @@ var registrarPersonal = async function(req, res) {
     var {
       rol,
       disponibilidad,
+      licencias,
       fono,
       experiencia,
+      evaluacionDesempeno,
       datosDePago,
       tallaDeRopa,
       eliminarCurriculum
     } = req.body;
     const borrarCurriculum = eliminarCurriculum === true || eliminarCurriculum === 'true';
 
-    // Validar que se haya enviado el RUT
     if (!rut) {
       return res.status(400).json({
         success: false,
@@ -38,16 +80,37 @@ var registrarPersonal = async function(req, res) {
       });
     }
 
+    const evaluacionesValidas = ['Deficiente', 'Regular', 'Bueno', 'Muy bueno', 'Sin calificar'];
+    const evaluacionNormalizada = evaluacionDesempeno === 'No calificada'
+      ? 'Sin calificar'
+      : evaluacionDesempeno;
+    if (
+      evaluacionNormalizada !== undefined &&
+      !evaluacionesValidas.includes(evaluacionNormalizada)
+    ) {
+      return res.status(400).json({
+        success: false,
+        mensaje: 'La evaluación de desempeño no es válida.'
+      });
+    }
+
+    const datosActualizar = {
+      rol,
+      disponibilidad,
+      fono,
+      experiencia,
+      evaluacionDesempeno: evaluacionNormalizada,
+      datosDePago,
+      tallaDeRopa
+    };
+
+    if (licencias !== undefined) {
+      datosActualizar.licencias = parsearLicencias(licencias);
+    }
+
     const actualizarFicha = prisma.personalEventual.update({
       where: { rut },
-      data: {
-        rol,
-        disponibilidad,
-        fono,
-        experiencia,
-        datosDePago,
-        tallaDeRopa
-      },
+      data: datosActualizar,
       include: incluirFicha
     });
 

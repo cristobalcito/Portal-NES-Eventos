@@ -1,5 +1,6 @@
 import React from 'react';
 import { obtenerEstiloBoton } from '../servicios/sidebarServicio.js';
+import { rutasRestringidasPersonalEventual } from '../utilidades/permisosNavegacion.js';
 
 const ETIQUETAS_ROL = {
   GERENTE_GENERAL: 'Gerente General',
@@ -21,10 +22,16 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
         { nombre: 'Gestionar eventos', ruta: '/eventos' },
         { nombre: 'Personal', ruta: '/personal' },
         { nombre: 'Inventario', ruta: '/inventario' },
+        { nombre: 'Estado de equipos', ruta: '/estado-equipos' },
         { nombre: 'Mantenciones', ruta: '/mantenciones' },
         { nombre: 'Equipos arrendados', ruta: '/arrendados' },
         { nombre: 'Catálogo', ruta: '/catalogo' },
+        { nombre: 'Vehículos', ruta: '/vehiculos' },
       ];
+
+  if (usuario?.rol === 'PERSONAL_EVENTUAL') {
+    menuItems.splice(1, 0, { nombre: 'Mis trabajos', ruta: '/mis-trabajos' });
+  }
 
   if (usuario?.rol === 'GERENTE_GENERAL') {
     menuItems.push({ nombre: 'Gestión de usuarios', ruta: '/usuarios' });
@@ -32,6 +39,11 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
 
   const inicialUsuario = (usuario?.nombre || 'U').charAt(0).toUpperCase();
   const etiquetaRol = ETIQUETAS_ROL[usuario?.rol] || usuario?.rol || '';
+  const menuVisible = menuItems.filter(
+    (item) =>
+      usuario?.rol !== 'PERSONAL_EVENTUAL' ||
+      !rutasRestringidasPersonalEventual.has(item.ruta)
+  );
 
   return (
     <aside style={{
@@ -81,8 +93,9 @@ export default function Sidebar({ rutaActiva = '/home', alSeleccionar, usuario }
         )}
       </div>
 
+      {/* Menú de navegación */}
       <nav style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        {menuItems.map((item) => (
+        {menuVisible.map((item) => (
           <a
             key={item.nombre}
             href={item.ruta}

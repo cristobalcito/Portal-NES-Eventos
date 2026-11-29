@@ -22,16 +22,20 @@ var planEspecificoRouter = require('./rutas/planEspecificoRutas');
 var mantencionesRouter = require('./rutas/mantenciones');
 var equiposArrendadosRouter = require('./rutas/equiposArrendados');
 var estadoEquiposRouter = require('./rutas/estadoEquipos');
+var vehiculoRutas = require('./rutas/vehiculoRutas');
 
 var app = express();
 
+// 1. Middlewares globales SIEMPRE primero
 app.use(cors());
 app.use(logger('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
+// 2. Rutas de la API
 app.use('/', indexRouter);
 app.use('/users', usersRouter);
 app.use('/api/auth', authRouter);
@@ -47,7 +51,9 @@ app.use('/api/planes-especificos', planEspecificoRouter);
 app.use('/api/mantenciones', mantencionesRouter);
 app.use('/api/equipos-arrendados', equiposArrendadosRouter);
 app.use('/api/estado-equipos', estadoEquiposRouter);
+app.use('/api/vehiculos', vehiculoRutas);
 
+// 3. Manejador 404 SIEMPRE al final de todas las rutas
 app.use(function(req, res, next) {
   next(createError(404));
 });

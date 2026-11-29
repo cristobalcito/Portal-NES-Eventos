@@ -14,7 +14,8 @@ const {
 
 const permitirGestionAlertas = autorizarRoles(
   'GERENTE_GENERAL',
-  'PERSONAL_OPERACIONES'
+  'PERSONAL_OPERACIONES',
+  'PERSONAL_EVENTUAL'
 );
 
 // Consultar recordatorios y avisos operativos

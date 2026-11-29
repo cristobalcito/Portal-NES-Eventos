@@ -91,6 +91,7 @@ var planesRouter = require('../src/rutas/planEspecificoRutas');
 var mantencionesRouter = require('../src/rutas/mantenciones');
 var arrendadosRouter = require('../src/rutas/equiposArrendados');
 var estadoEquiposRouter = require('../src/rutas/estadoEquipos');
+var vehiculosRouter = require('../src/rutas/vehiculoRutas');
 var usuariosRouter = require('../src/rutas/usuarioRutas');
 var reglasRouter = require('../src/rutas/reglasEventosRutas');
 var { normalizarRut } = require('../src/servicios/rutServicio');
@@ -108,6 +109,7 @@ app.use('/api/planes-especificos', planesRouter);
 app.use('/api/mantenciones', mantencionesRouter);
 app.use('/api/equipos-arrendados', arrendadosRouter);
 app.use('/api/estado-equipos', estadoEquiposRouter);
+app.use('/api/vehiculos', vehiculosRouter);
 app.use('/api/usuarios', usuariosRouter);
 app.use('/api/reglas-eventos', reglasRouter);
 app.use(function(error, req, res, next) {
@@ -322,6 +324,32 @@ describe('Caja negra - autenticación y autorización JWT', function() {
     var denegado = await request(app).get('/api/planes-especificos/recursos')
       .set('Authorization', 'Bearer ' + crearToken('18765432-7', 'CLIENTE'));
     expect(denegado.statusCode).toBe(403);
+  });
+
+  test('vehículos requiere autenticación y rol interno', async function() {
+    var sinToken = await request(app).get('/api/vehiculos');
+    expect(sinToken.statusCode).toBe(401);
+
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: null,
+      personalOperaciones: null,
+      personalEventual: null
+    });
+    var cliente = await request(app)
+      .get('/api/vehiculos')
+      .set('Authorization', 'Bearer ' + crearToken('18765432-7', 'CLIENTE'));
+    expect(cliente.statusCode).toBe(403);
+
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: null,
+      personalOperaciones: { rut: '11111111-1' },
+      personalEventual: null
+    });
+    prisma.vehiculo.findMany.mockResolvedValueOnce([]);
+    var operaciones = await request(app)
+      .get('/api/vehiculos')
+      .set('Authorization', 'Bearer ' + crearToken('11111111-1', 'PERSONAL_OPERACIONES'));
+    expect(operaciones.statusCode).toBe(200);
   });
 
   test('alertas permiten gerente y rechazan cliente', async function() {
@@ -597,12 +625,28 @@ describe('Caja negra - módulos operativos', function() {
     expect(creado.statusCode).toBe(201);
     registrarCaso('/api/personal', 'POST datos', 'RUT válido + nombre', 'RUT y nombre obligatorios', 201, creado.statusCode, 'Personal creado');
 
-    var asignarIncompleto = await request(app).post('/api/personal/asignar').send({});
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: { rut: '12345678-5' },
+      personalOperaciones: null,
+      personalEventual: null
+    });
+    var asignarIncompleto = await request(app)
+      .post('/api/personal/asignar')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({});
     expect(asignarIncompleto.statusCode).toBe(400);
     registrarCaso('/api/personal/asignar', 'rut + idPE', '(vacíos)', 'Ambos obligatorios', 400, asignarIncompleto.statusCode, 'Asignación incompleta');
 
     prisma.planEspecifico.findUnique.mockResolvedValueOnce(null);
-    var eventoInexistente = await request(app).post('/api/personal/asignar').send({ rut: '11111111-1', idPE: 999 });
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: { rut: '12345678-5' },
+      personalOperaciones: null,
+      personalEventual: null
+    });
+    var eventoInexistente = await request(app)
+      .post('/api/personal/asignar')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'))
+      .send({ rut: '11111111-1', idPE: 999 });
     expect(eventoInexistente.statusCode).toBe(404);
     registrarCaso('/api/personal/asignar', 'idPE', 999, 'Debe existir', 404, eventoInexistente.statusCode, 'Evento inexistente');
   });

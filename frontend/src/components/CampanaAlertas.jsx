@@ -15,13 +15,13 @@ export default function CampanaAlertas() {
   const cargaEnCursoRef = useRef(false);
   const recargaPendienteRef = useRef(false);
 
-  const cargarAlertas = async (trasGuardar = false) => {
+  const cargarAlertas = async (mostrarCarga = true) => {
     if (cargaEnCursoRef.current) {
-      if (trasGuardar) recargaPendienteRef.current = true;
+      recargaPendienteRef.current = true;
       return;
     }
     cargaEnCursoRef.current = true;
-    setCargando(true);
+    if (mostrarCarga) setCargando(true);
     setError('');
 
     try {
@@ -39,10 +39,10 @@ export default function CampanaAlertas() {
       setError(err.message || 'No se pudieron cargar las alertas.');
     } finally {
       cargaEnCursoRef.current = false;
-      setCargando(false);
+      if (mostrarCarga) setCargando(false);
       if (recargaPendienteRef.current) {
         recargaPendienteRef.current = false;
-        cargarAlertas();
+        cargarAlertas(false);
       }
     }
   };
@@ -51,7 +51,11 @@ export default function CampanaAlertas() {
     cargarAlertas();
     const refrescar = () => cargarAlertas(true);
     window.addEventListener(EVENTO_AVISOS_ACTUALIZADOS, refrescar);
-    return () => window.removeEventListener(EVENTO_AVISOS_ACTUALIZADOS, refrescar);
+    const intervalo = window.setInterval(() => cargarAlertas(false), 30000);
+    return () => {
+      window.removeEventListener(EVENTO_AVISOS_ACTUALIZADOS, refrescar);
+      window.clearInterval(intervalo);
+    };
   }, []);
 
   const marcarLeida = async (id) => {
@@ -169,7 +173,7 @@ export default function CampanaAlertas() {
             <p>Cargando alertas...</p>
           ) : alertas.length === 0 ? (
             <p style={{ color: '#64748b' }}>
-              No tienes alertas registradas.
+              No tienes notificaciones registradas.
             </p>
           ) : (
             alertas.map((alerta) => (
@@ -197,6 +201,7 @@ export default function CampanaAlertas() {
                 {alerta.planEspecifico && (
                   <small style={{ color: '#64748b' }}>
                     Evento: {formatearFecha(alerta.planEspecifico.fecha)}
+                    {alerta.planEspecifico.lugar ? ` · Lugar: ${alerta.planEspecifico.lugar}` : ''}
                   </small>
                 )}
 

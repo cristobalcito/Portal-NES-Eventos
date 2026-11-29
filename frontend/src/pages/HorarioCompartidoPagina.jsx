@@ -3,6 +3,7 @@ import {
   obtenerPlanesEspecificosServicio,
   obtenerRecursosHorarioServicio
 } from '../servicios/planEspecificoServicio.js';
+import { obtenerVehiculos } from '../servicios/vehiculoServicio.js';
 import { calcularBloqueOperativo, detectarCrucesDelDia, extraerFechaClave } from '../utilidades/agendaOperativa.js';
 
 const UMBRAL_EVENTO_GRANDE = 100;
@@ -79,6 +80,9 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   const [errorApi, setErrorApi] = useState(false);
   const [errorRecursos, setErrorRecursos] = useState('');
   const [cargandoRecursos, setCargandoRecursos] = useState(false);
+  const [vehiculos, setVehiculos] = useState([]);
+  const [errorVehiculos, setErrorVehiculos] = useState('');
+  const [cargandoVehiculos, setCargandoVehiculos] = useState(false);
 
   const [fechaActual, setFechaActual] = useState(new Date());
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
@@ -89,6 +93,36 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
   const esCliente = sesion.rol === 'CLIENTE';
   const esPersonalEventual = sesion.rol === 'PERSONAL_EVENTUAL';
   const esEquipoInterno = sesion.rol === 'INTERNO';
+
+  useEffect(() => {
+    if (!esEquipoInterno) return undefined;
+
+    let activo = true;
+    const cargarVehiculos = async () => {
+      try {
+        setCargandoVehiculos(true);
+        const respuesta = await obtenerVehiculos();
+        if (!respuesta.exito) {
+          throw new Error(respuesta.mensaje || 'No se pudo cargar la disponibilidad de vehículos.');
+        }
+        if (activo) {
+          setVehiculos(Array.isArray(respuesta.datos) ? respuesta.datos : []);
+          setErrorVehiculos('');
+        }
+      } catch (error) {
+        if (activo) setErrorVehiculos(error.message || 'No se pudo cargar la disponibilidad de vehículos.');
+      } finally {
+        if (activo) setCargandoVehiculos(false);
+      }
+    };
+
+    cargarVehiculos();
+    const intervalo = window.setInterval(cargarVehiculos, 30000);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
+  }, [esEquipoInterno]);
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -312,7 +346,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
       return;
     }
 
-    if (tieneOcupacion) {
+    if (esEquipoInterno || tieneOcupacion) {
       setDiaSeleccionado({ fecha: fechaClave, analisis });
     }
   };
@@ -332,6 +366,22 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
       }
       return a.bloque.inicioBase.getTime() - b.bloque.inicioBase.getTime();
     });
+
+  const reservasVehiculosDia = diaSeleccionado
+    ? vehiculos.flatMap((vehiculo) =>
+        (vehiculo.reservas || [])
+          .filter((reserva) =>
+            reserva.estado === 'RESERVADO' &&
+            extraerFechaClave(reserva.planEspecifico?.fecha || reserva.fechaReserva) === diaSeleccionado.fecha
+          )
+          .map((reserva) => ({ ...reserva, patente: vehiculo.patente }))
+      )
+    : [];
+  const patentesReservadasDia = new Set(reservasVehiculosDia.map((reserva) => reserva.patente));
+  const vehiculosDisponiblesDia = vehiculos.filter(
+    (vehiculo) => !vehiculo.enMantencion && !patentesReservadasDia.has(vehiculo.patente)
+  ).length;
+  const vehiculosEnMantencion = vehiculos.filter((vehiculo) => vehiculo.enMantencion).length;
 
   const fechasReservadasMes = [...new Set(eventosDelMesOrdenados.map((ev) => ev.fechaClave))];
 
@@ -816,6 +866,48 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                       La disponibilidad descuenta las asignaciones de eventos activos en la fecha seleccionada.
                     </p>
                   </div>
+                )}
+              </section>
+            )}
+
+            {esEquipoInterno && (
+              <section style={{
+                marginTop: '12px',
+                padding: '10px 12px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                color: '#334155'
+              }}>
+                <h4 style={{ margin: '0 0 8px', color: '#334155' }}>Disponibilidad de vehículos</h4>
+                {cargandoVehiculos ? (
+                  <p style={{ margin: 0 }}>Actualizando disponibilidad de flota...</p>
+                ) : errorVehiculos ? (
+                  <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>{errorVehiculos}</p>
+                ) : vehiculos.length === 0 ? (
+                  <p style={{ margin: 0 }}>No hay vehículos registrados.</p>
+                ) : (
+                  <>
+                    <p style={{ margin: '0 0 8px' }}>
+                      Disponibles: {vehiculosDisponiblesDia} · Reservados: {patentesReservadasDia.size} · En mantención: {vehiculosEnMantencion}
+                    </p>
+                    {reservasVehiculosDia.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {reservasVehiculosDia.map((reserva) => (
+                          <div key={reserva.id} style={{ padding: '7px 8px', backgroundColor: '#fff', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                            <strong>{reserva.patente}</strong>
+                            {' · '}
+                            {reserva.planEspecifico?.descripcion || `Evento #${reserva.planEspecificoId}`}
+                            {reserva.conductor?.nombre ? ` · Conductor: ${reserva.conductor.nombre}` : ''}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p style={{ margin: '8px 0 0', color: '#64748b' }}>
+                      La flota se actualiza automáticamente cada 30 segundos. Las reservas bloquean el vehículo durante toda la fecha del evento.
+                    </p>
+                  </>
                 )}
               </section>
             )}

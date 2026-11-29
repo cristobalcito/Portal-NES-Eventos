@@ -3,6 +3,7 @@ import { notificarCambioAlertas } from '../servicios/alertasServicio.js';
 import {
   pedir, encabezadoAutorizacion, formatearFecha, Etiqueta
 } from '../servicios/inventarioLogisticaServicio.jsx';
+import NotificacionPagina from '../components/NotificacionPagina';
 
 export default function InventarioPage() {
   const [productos, setProductos] = useState([]);
@@ -18,6 +19,7 @@ export default function InventarioPage() {
   const [idPEInput, setIdPEInput] = useState('');
   const [alertaDeficit, setAlertaDeficit] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
+  const [mensajeError, setMensajeError] = useState('');
   const [procesandoReserva, setProcesandoReserva] = useState(false);
 
   // Estados para modal Agregar Producto
@@ -108,9 +110,10 @@ export default function InventarioPage() {
   const handleVerificarYReservar = async (e) => {
     e.preventDefault();
     setAlertaDeficit(null);
+    setMensajeError('');
 
     if (!productoSeleccionadoId || cantidadInput <= 0) {
-      alert("Seleccione un articulo y especifique una cantidad valida.");
+      setMensajeError('Seleccione un artículo y especifique una cantidad válida.');
       return;
     }
 
@@ -143,7 +146,7 @@ export default function InventarioPage() {
       setMostrarModalReserva(false);
       cargarInventario();
     } catch (err) {
-      alert(err.message);
+      setMensajeError(err.message || 'No se pudo realizar la consulta de stock.');
     } finally {
       setProcesandoReserva(false);
     }
@@ -151,9 +154,10 @@ export default function InventarioPage() {
 
   const handleCrearProducto = async (e) => {
     e.preventDefault();
+    setMensajeError('');
 
     if (!nuevoNombre.trim() || nuevoStock <= 0) {
-      alert("Ingrese un nombre de producto y un stock inicial valido.");
+      setMensajeError('Ingrese un nombre de producto y un stock inicial válido.');
       return;
     }
 
@@ -187,7 +191,7 @@ export default function InventarioPage() {
       setMostrarModalCrear(false);
       cargarInventario();
     } catch (err) {
-      alert(err.message);
+      setMensajeError(err.message || 'No se pudo ingresar el producto al inventario.');
     } finally {
       setGuardandoProducto(false);
     }
@@ -216,6 +220,11 @@ export default function InventarioPage() {
             {mensajeExito}
           </div>
         )}
+        <NotificacionPagina
+          mensaje={mensajeError}
+          tipo="error"
+          onCerrar={() => setMensajeError('')}
+        />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
           <input

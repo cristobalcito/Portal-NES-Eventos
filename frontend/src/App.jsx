@@ -11,6 +11,9 @@ import Sidebar from './components/SidebarComponente.jsx';
 import MantencionesPagina from './pages/MantencionesPagina.jsx';
 import EquiposArrendadosPagina from './pages/EquiposArrendadosPagina.jsx';
 import CampanaAlertas from './components/CampanaAlertas.jsx';
+import VehiculoPagina from './pages/vehiculoPagina.jsx';
+import MisTrabajosPagina from './pages/MisTrabajosPagina.jsx';
+import { rutasRestringidasPersonalEventual } from './utilidades/permisosNavegacion.js';
 
 const normalizarRolUsuario = (datosUsuario, rolRespaldo = '') => {
     const extraerDeObjeto = (obj) => {
@@ -215,6 +218,18 @@ function App() {
         : seccionActual;
 
     const renderVistaCentral = () => {
+        if (
+            rolDetectado === 'PERSONAL_EVENTUAL' &&
+            rutasRestringidasPersonalEventual.has(seccionActual)
+        ) {
+            return (
+                <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                    <h2>Acceso Denegado</h2>
+                    <p>Esta sección no está disponible para el personal eventual.</p>
+                </div>
+            );
+        }
+
         switch (rutaEfectiva) {
             case '/eventos':
                 return <GestionarEventos {...propsDeNavegacion} />;
@@ -223,8 +238,21 @@ function App() {
                 return <HorarioCompartidoPagina {...propsDeNavegacion} />;
             case '/personal':
                 return <PersonalPagina {...propsDeNavegacion} />;
+            case '/mis-trabajos':
+                if (rolDetectado !== 'PERSONAL_EVENTUAL') {
+                    return (
+                        <div style={{ padding: '2rem', color: '#721c24', backgroundColor: '#f8d7da', margin: '2rem', borderRadius: '8px' }}>
+                            <h2>Acceso Denegado</h2>
+                            <p>Esta sección está reservada exclusivamente para el personal eventual.</p>
+                        </div>
+                    );
+                }
+                return <MisTrabajosPagina {...propsDeNavegacion} />;
             case '/inventario':
+            case '/estado-equipos':
                 return <InventarioPage {...propsDeNavegacion} />;
+            case '/vehiculos':
+                return <VehiculoPagina {...propsDeNavegacion} />;
             case '/usuarios':
                 if (rolDetectado !== 'GERENTE_GENERAL') {
                     return (
@@ -281,7 +309,7 @@ function App() {
         <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f1f5f9' }}>
             <Sidebar {...propsDeNavegacion} usuario={usuarioNormalizado} />
             <main style={{ flex: 1, minWidth: 0 }}>
-                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES'].includes(rolDetectado) && (
+                {['GERENTE_GENERAL', 'PERSONAL_OPERACIONES', 'PERSONAL_EVENTUAL'].includes(rolDetectado) && (
                     <CampanaAlertas />
                 )}
 

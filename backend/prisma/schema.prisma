@@ -18,6 +18,7 @@ model Usuario {
   personalOperaciones PersonalOperaciones?
   cliente             Cliente?
   personalEventual    PersonalEventual?
+  reservasVehiculos   ReservaVehiculo[]
 }
 
 model GerenteGeneral {
@@ -52,6 +53,7 @@ model PersonalEventual {
   usuario             Usuario @relation(fields: [rut], references: [rut], onDelete: Cascade)
   rol                 String?
   disponibilidad      String?
+  licencias           String[]            @default([])
   fono                String?
   experiencia         String?
   evaluacionDesempeno String?
@@ -59,6 +61,8 @@ model PersonalEventual {
   tallaDeRopa         String?
   notaFinal           Float?
   curriculum          CurriculumPersonal?
+  asignaciones        AsignacionPersonal[]
+  alertas             Alerta[]
 }
 
 model CurriculumPersonal {
@@ -70,10 +74,17 @@ model CurriculumPersonal {
 // Recursos de la compañía
 
 model Vehiculo {
-  matricula           String                @id
-  conductor           String
-  especificaciones    String
+  patente             String                @id
+  tipoAuto            String
+  revisionTecnica     String?
+  antecedentes        String?
+  permisoCirculacion  String?
+  tipoLicencia        String
+  enMantencion        Boolean               @default(false)
+  creadoEn            DateTime              @default(now())
+  actualizadoEn       DateTime              @updatedAt
   personalOperaciones PersonalOperaciones[]
+  reservas            ReservaVehiculo[]
 }
 
 model Equipamiento {
@@ -117,11 +128,13 @@ model PlanEspecifico {
   clienteRut        String?
   cliente           Cliente?          @relation(fields: [clienteRut], references: [rut], onDelete: SetNull)
   planBaseId        Int?
-  planBase          PlanBase?         @relation(fields: [planBaseId], references: [idPL])
+  planBase          PlanBase?          @relation(fields: [planBaseId], references: [idPL])
   horario           Horario?
   equiposArrendados EquipoArrendado[]
   asignacionesInventario AsignacionInventarioEvento[]
   alertas           Alerta[]
+  reservasVehiculos   ReservaVehiculo[]
+  asignaciones      AsignacionPersonal[]
 
   @@index([clienteRut])
 }
@@ -151,6 +164,8 @@ model Alerta {
   contenido  String
   clienteRut String?
   cliente    Cliente? @relation(fields: [clienteRut], references: [rut])
+  personalEventualRut String?
+  personalEventual    PersonalEventual? @relation(fields: [personalEventualRut], references: [rut], onDelete: Cascade)
   planEspecificoId Int?
   planEspecifico   PlanEspecifico? @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
   tipo             String          @default("GENERAL")
@@ -247,4 +262,36 @@ model EquipoArrendado {
   createdAt           DateTime       @default(now())
 
   @@map("equipo_arrendado")
+}
+
+model ReservaVehiculo {
+  id               Int            @id @default(autoincrement())
+  vehiculoPatente  String
+  vehiculo         Vehiculo       @relation(fields: [vehiculoPatente], references: [patente], onDelete: Cascade, onUpdate: Cascade)
+  conductorRut     String
+  conductor        Usuario        @relation(fields: [conductorRut], references: [rut], onDelete: Cascade)
+  planEspecificoId Int
+  planEspecifico   PlanEspecifico @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  fechaReserva     DateTime       @db.Date
+  estado           String         @default("RESERVADO")
+  creadoEn         DateTime       @default(now())
+
+  @@unique([vehiculoPatente, planEspecificoId])
+  @@unique([vehiculoPatente, fechaReserva])
+}
+
+model AsignacionPersonal {
+  id               Int              @id @default(autoincrement())
+  personalRut      String
+  personal         PersonalEventual @relation(fields: [personalRut], references: [rut], onDelete: Cascade)
+  planEspecificoId Int
+  planEspecifico   PlanEspecifico   @relation(fields: [planEspecificoId], references: [idPE], onDelete: Cascade)
+  rolAsignado      String           @default("Operativo")
+  descripcionTrabajo String?
+  sueldoAsignado   Int?
+  fechaAsignacion  DateTime         @db.Date
+  creadoEn         DateTime         @default(now())
+
+  @@unique([personalRut, planEspecificoId])
+  @@unique([personalRut, fechaAsignacion])
 }

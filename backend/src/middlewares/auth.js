@@ -31,7 +31,11 @@ const autorizarRoles = (...rolesPermitidos) => {
     try {
       usuario = await prisma.usuario.findUnique({
         where: { rut: req.usuario.rut },
-        select: { gerenteGeneral: true, personalOperaciones: true },
+        select: {
+          gerenteGeneral: true,
+          personalOperaciones: true,
+          personalEventual: true
+        },
       });
     } catch (error) {
       return next(error);
@@ -40,6 +44,7 @@ const autorizarRoles = (...rolesPermitidos) => {
     const roles = [];
     if (usuario?.gerenteGeneral) roles.push('GERENTE_GENERAL');
     if (usuario?.personalOperaciones) roles.push('PERSONAL_OPERACIONES');
+    if (usuario?.personalEventual) roles.push('PERSONAL_EVENTUAL');
 
     if (!rolesPermitidos.some(rol => roles.includes(rol))) {
       return res.status(403).json({ error: 'No tienes permisos para realizar esta acción' });
