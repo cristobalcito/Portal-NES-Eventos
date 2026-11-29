@@ -588,9 +588,10 @@ export default function ModalAgregarEvento({
                 style={{ ...inputStyle, borderColor: '#8a5b96' }}
               >
                 <option value="">-- Plan Personalizado (Sin Base) --</option>
-                {Array.isArray(planesBase) && planesBase.map((pb) => {
+                {Array.isArray(planesBase) && planesBase.map((pb, index) => {
                   const id = pb.idPL || pb.id || pb.idPlan;
-                  const nombre = pb.nombre || pb.titulo || pb.nombrePlan || `Plan Base #${id}`;
+                  const numeroVisual = index + 1;
+                  const nombre = pb.nombre || pb.titulo || pb.nombrePlan || `Plan Base #${numeroVisual}`;
                   const precio = Number(pb.costoBase || pb.precio || pb.costo || 0);
                   return (
                     <option key={id} value={id}>
