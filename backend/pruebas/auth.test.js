@@ -74,6 +74,10 @@ jest.mock('../src/servicios/permisosServicio', function() {
   };
 });
 
+jest.mock('../src/servicios/cronAlertas', function() {
+  return { revisarAlertasLogisticas: jest.fn() };
+});
+
 jest.mock('../src/servicios/reglasEventosServicio', function() {
   return {
     calcularCambioFecha: jest.fn().mockReturnValue({ permitido: true, recargo: 0, requiereConfirmacion: false, mensaje: '' }),
@@ -82,6 +86,7 @@ jest.mock('../src/servicios/reglasEventosServicio', function() {
 });
 
 var prisma = require('../src/infraestructura/prisma');
+var appProduccion = require('../src/index');
 var jwtSecret = require('../src/infraestructura/jwt').getJwtSecret();
 var authRouter = require('../src/rutas/auth');
 var clientesRouter = require('../src/rutas/clientes');
@@ -330,6 +335,54 @@ describe('Caja negra - autenticación y autorización JWT', function() {
     var res = await request(app).get('/api/planes-especificos').set('Authorization', 'Bearer ' + token);
     expect(res.statusCode).toBe(200);
     registrarCaso('/api/planes-especificos', 'Authorization', 'Bearer JWT GERENTE_GENERAL', 'JWT válido firmado por el backend', 200, res.statusCode, 'Token válido');
+  });
+
+  test('el horario interno incluye el inventario asignado a cada evento', async function() {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      gerenteGeneral: { rut: '12345678-5' },
+      personalOperaciones: null,
+      cliente: null,
+      personalEventual: null,
+      nombre: 'Gerente'
+    });
+    prisma.planEspecifico.findMany.mockResolvedValueOnce([{
+      idPE: 51,
+      fecha: new Date('2026-12-20'),
+      descripcion: 'Evento de prueba',
+      lugar: 'Collao',
+      estadoCotizacion: 'CONFIRMADO',
+      horario: null,
+      asignacionesInventario: [{
+        inventarioId: 7,
+        cantidad: 12,
+        inventario: { producto: 'Sillas', marca: 'Ejemplo' }
+      }]
+    }]);
+
+    var res = await request(app)
+      .get('/api/planes-especificos')
+      .set('Authorization', 'Bearer ' + crearToken('12345678-5', 'GERENTE_GENERAL'));
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body[0].asignacionesInventario).toEqual([{
+      inventarioId: 7,
+      cantidad: 12,
+      inventario: { producto: 'Sillas', marca: 'Ejemplo' }
+    }]);
+    expect(prisma.planEspecifico.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          asignacionesInventario: {
+            select: {
+              inventarioId: true,
+              cantidad: true,
+              inventario: { select: { producto: true, marca: true } }
+            }
+          }
+        })
+      })
+    );
+    registrarCaso('/api/planes-especificos', 'inventario asignado', 'Sillas x 12', 'Evento interno expone solo sus recursos asignados', 200, res.statusCode, 'Asignaciones incluidas en horario');
   });
 
   test('cliente sólo recibe detalles de sus eventos en el horario', async function() {
@@ -1854,6 +1907,11 @@ describe('Caja negra - módulos operativos', function() {
   });
 
   test('reglas de eventos valida parámetros faltantes y válidos', async function() {
+    var rutaMontada = await request(appProduccion)
+      .post('/api/reglas-eventos/validar-fecha')
+      .send({ diasRestantes: 30 });
+    expect(rutaMontada.statusCode).toBe(200);
+
     var faltaFecha = await request(app).post('/api/reglas-eventos/validar-fecha').send({});
     expect(faltaFecha.statusCode).toBe(400);
     registrarCaso('/api/reglas-eventos/validar-fecha', 'diasRestantes', '(vacío)', 'Obligatorio', 400, faltaFecha.statusCode, 'Parámetro ausente');

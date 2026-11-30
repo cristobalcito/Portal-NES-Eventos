@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  obtenerPlanesEspecificosServicio,
-  obtenerRecursosHorarioServicio
-} from '../servicios/planEspecificoServicio.js';
+import { obtenerPlanesEspecificosServicio } from '../servicios/planEspecificoServicio.js';
 import { obtenerVehiculos } from '../servicios/vehiculoServicio.js';
 import { calcularBloqueOperativo, detectarCrucesDelDia, extraerFechaClave } from '../utilidades/agendaOperativa.js';
 
@@ -75,11 +72,8 @@ const obtenerSesionUsuario = (usuarioProp) => {
 
 export default function HorarioCompartidoPagina({ usuario } = {}) {
   const [eventos, setEventos] = useState([]);
-  const [recursos, setRecursos] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [errorApi, setErrorApi] = useState(false);
-  const [errorRecursos, setErrorRecursos] = useState('');
-  const [cargandoRecursos, setCargandoRecursos] = useState(false);
   const [vehiculos, setVehiculos] = useState([]);
   const [errorVehiculos, setErrorVehiculos] = useState('');
   const [cargandoVehiculos, setCargandoVehiculos] = useState(false);
@@ -157,34 +151,6 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
       window.clearInterval(intervalo);
     };
   }, []);
-
-  useEffect(() => {
-    if (!esEquipoInterno || !diaSeleccionado?.fecha) return;
-
-    let activo = true;
-    const cargarRecursos = async () => {
-      try {
-        setErrorRecursos('');
-        const respuesta = await obtenerRecursosHorarioServicio(diaSeleccionado.fecha);
-        if (activo) setRecursos(Array.isArray(respuesta) ? respuesta : []);
-      } catch (error) {
-        if (activo) {
-          setErrorRecursos(error.message || 'No se pudo cargar la disponibilidad de recursos.');
-          setRecursos([]);
-        }
-      } finally {
-        if (activo) setCargandoRecursos(false);
-      }
-    };
-
-    setCargandoRecursos(true);
-    cargarRecursos();
-    const intervalo = window.setInterval(cargarRecursos, 30000);
-    return () => {
-      activo = false;
-      window.clearInterval(intervalo);
-    };
-  }, [esEquipoInterno, diaSeleccionado?.fecha]);
 
   const mesAnterior = () => {
     setFechaActual(new Date(fechaActual.getFullYear(), fechaActual.getMonth() - 1, 1));
@@ -865,55 +831,6 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                 fontSize: '0.82rem',
                 color: '#334155'
               }}>
-                <h4 style={{ margin: '0 0 8px', color: '#334155' }}>Disponibilidad actual de recursos</h4>
-                {cargandoRecursos ? (
-                  <p style={{ margin: 0 }}>Cargando inventario y mantenciones...</p>
-                ) : errorRecursos ? (
-                  <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>{errorRecursos}</p>
-                ) : recursos.length === 0 ? (
-                  <p style={{ margin: 0 }}>No hay recursos de inventario registrados.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {recursos.map((recurso) => (
-                      <div key={recurso.id} style={{ padding: '8px', backgroundColor: '#fff', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                          <strong>{recurso.producto}{recurso.marca ? ` - ${recurso.marca}` : ''}</strong>
-                          <span>{recurso.disponibleParaFecha} disponibles para la fecha</span>
-                        </div>
-                        <div style={{ color: '#64748b', marginTop: '2px' }}>
-                          Ocupados: {recurso.ocupado} | En mantención: {recurso.mantencion}
-                          {' | Reservados en eventos: '}{recurso.reservadoEnFecha}
-                        </div>
-                        {recurso.mantenciones?.map((mantencion) => (
-                          <div key={mantencion.id} style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1' }}>
-                            <strong>Mantención:</strong> {mantencion.falla}
-                            {mantencion.taller && ` · Taller: ${mantencion.taller}`}
-                            {' · Retorno estimado: '}
-                            {new Date(mantencion.fechaRetornoEstimada).toLocaleDateString('es-CL')}
-                            {' · Costo registrado: '}
-                            {`$${Number(mantencion.costoReparacion).toLocaleString('es-CL')}`}
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                    <p style={{ margin: 0, color: '#64748b' }}>
-                      La disponibilidad descuenta las asignaciones de eventos activos en la fecha seleccionada.
-                    </p>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {esEquipoInterno && (
-              <section style={{
-                marginTop: '12px',
-                padding: '10px 12px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                fontSize: '0.82rem',
-                color: '#334155'
-              }}>
                 <h4 style={{ margin: '0 0 8px', color: '#334155' }}>Disponibilidad de vehículos</h4>
                 {cargandoVehiculos ? (
                   <p style={{ margin: 0 }}>Actualizando disponibilidad de flota...</p>
@@ -1017,6 +934,28 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                       <p style={{ margin: '4px 0', fontSize: '0.9rem' }}>
                         <strong>Encargado/Personal:</strong> {ev.personal || 'Sin asignar'}
                       </p>
+                    )}
+
+                    {esEquipoInterno && (
+                      <div style={{ marginTop: '8px', padding: '8px', backgroundColor: '#fff', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+                        <p style={{ margin: '0 0 6px', fontSize: '0.85rem', fontWeight: 'bold', color: '#334155' }}>
+                          Inventario asignado
+                        </p>
+                        {ev.asignacionesInventario?.length ? (
+                          <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.82rem', color: '#475569' }}>
+                            {ev.asignacionesInventario.map((asignacion) => (
+                              <li key={asignacion.inventarioId}>
+                                {asignacion.inventario?.producto || 'Recurso'}{asignacion.inventario?.marca ? ` - ${asignacion.inventario.marca}` : ''}
+                                {' · Cantidad: '}{asignacion.cantidad}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
+                            No hay inventario asignado a este evento.
+                          </p>
+                        )}
+                      </div>
                     )}
 
                     <div style={{ marginTop: '8px', padding: '8px 10px', backgroundColor: '#faf5ff', borderRadius: '6px', border: '1px solid #e9d5ff' }}>

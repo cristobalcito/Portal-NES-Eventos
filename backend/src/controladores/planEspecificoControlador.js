@@ -76,6 +76,17 @@ const obtenerPlanesEspecificos = async (req, res, next) => {
       include: {
         horario: true,
         planBase: esPersonalEventual && !esPersonalInterno ? false : true,
+        ...(esPersonalInterno && {
+          asignacionesInventario: {
+            select: {
+              inventarioId: true,
+              cantidad: true,
+              inventario: {
+                select: { producto: true, marca: true }
+              }
+            }
+          }
+        }),
         ...(esPersonalEventual && !esPersonalInterno && {
           asignaciones: {
             where: { personalRut: req.usuario.rut },

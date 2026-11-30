@@ -24,6 +24,7 @@ var equiposArrendadosRouter = require('./rutas/equiposArrendados');
 var estadoEquiposRouter = require('./rutas/estadoEquipos');
 var vehiculoRutas = require('./rutas/vehiculoRutas');
 var pagosRouter = require('./rutas/pagosRutas');
+var reglasEventosRouter = require('./rutas/reglasEventosRutas');
 
 var app = express();
 
@@ -54,6 +55,7 @@ app.use('/api/equipos-arrendados', equiposArrendadosRouter);
 app.use('/api/estado-equipos', estadoEquiposRouter);
 app.use('/api/vehiculos', vehiculoRutas);
 app.use('/api/pagos', pagosRouter);
+app.use('/api/reglas-eventos', reglasEventosRouter);
 
 // 3. Manejador 404 SIEMPRE al final de todas las rutas
 app.use(function(req, res, next) {
@@ -69,9 +71,11 @@ app.use(function(err, req, res, next) {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Servidor iniciado en puerto ${PORT}`);
-  revisarAlertasLogisticas();
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Servidor iniciado en puerto ${PORT}`);
+    revisarAlertasLogisticas();
+  });
+}
 
 module.exports = app;
