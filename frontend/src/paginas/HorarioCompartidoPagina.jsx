@@ -426,7 +426,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
       ]
     : [
         { etiqueta: 'Sin eventos', bg: '#f8fafc', border: '#e2e8f0' },
-        { etiqueta: 'Ocupado sin conflictos', bg: '#fde8e8', border: '#f87171' },
+        { etiqueta: 'Ocupado', bg: '#fef3c7', border: '#f59e0b' },
         { etiqueta: 'Conflicto operativo o capacidad', bg: '#fee2e2', border: '#dc2626' },
         { etiqueta: 'Día actual', bg: '#523354', border: '#523354' },
       ];
@@ -597,7 +597,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     : esCliente && esPasado
                     ? '#f1f5f9'
                     : tieneOcupacion
-                    ? '#fde8e8'
+                    ? esEquipoInterno ? '#fef3c7' : '#fde8e8'
                     : esCliente
                     ? '#f0fdf4'
                     : '#f8fafc',
@@ -608,7 +608,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                     : esCliente && esPasado
                     ? '1px solid #cbd5e1'
                     : tieneOcupacion
-                    ? '1px solid #f87171'
+                    ? esEquipoInterno ? '1px solid #f59e0b' : '1px solid #f87171'
                     : esCliente
                     ? '1px solid #bbf7d0'
                     : '1px solid #e2e8f0',
@@ -650,7 +650,7 @@ export default function HorarioCompartidoPagina({ usuario } = {}) {
                       fontSize: '10px',
                       backgroundColor: esCliente && esPasado
                         ? '#64748b'
-                        : mostrarAlertaConflicto ? '#b91c1c' : '#ef4444',
+                        : mostrarAlertaConflicto ? '#b91c1c' : esEquipoInterno ? '#d97706' : '#ef4444',
                       color: '#fff',
                       borderRadius: '10px',
                       padding: '1px 6px',
@@ -1075,11 +1075,14 @@ const styles = {
     top: 0,
     left: 0,
     width: '100vw',
-    height: '100vh',
+    height: '100dvh',
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
     display: 'flex',
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
+    padding: '1rem',
     zIndex: 1000,
   },
   modalContent: {
@@ -1088,6 +1091,10 @@ const styles = {
     borderRadius: '12px',
     maxWidth: '540px',
     width: '90%',
+    maxHeight: 'calc(100dvh - 2rem)',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
+    margin: 'auto',
     boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
   },
   btnCerrar: {
